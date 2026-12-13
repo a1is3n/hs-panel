@@ -375,7 +375,11 @@ const en = {
 	'error.backup_failed': 'The backup of Headscale’s database failed; nothing was deleted.',
 	'error.backup_unavailable':
 		'No backup possible without the read-only database; nothing was deleted.',
-	'error.node_changed': 'A node changed since the list was loaded; reload and check again.'
+	'error.node_changed': 'A node changed since the list was loaded; reload and check again.',
+	'theme.label': 'Theme',
+	'theme.system': 'System theme',
+	'theme.light': 'Light',
+	'theme.dark': 'Dark'
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -758,7 +762,12 @@ const tr: Messages = {
 	'error.backup_failed': 'Headscale veritabanının yedeği alınamadı; hiçbir şey silinmedi.',
 	'error.backup_unavailable':
 		'Salt okunur veritabanı olmadan yedek alınamıyor; hiçbir şey silinmedi.',
-	'error.node_changed': 'Liste yüklendikten sonra bir düğüm değişti; yenileyip tekrar kontrol edin.'
+	'error.node_changed':
+		'Liste yüklendikten sonra bir düğüm değişti; yenileyip tekrar kontrol edin.',
+	'theme.label': 'Tema',
+	'theme.system': 'Sistem teması',
+	'theme.light': 'Açık',
+	'theme.dark': 'Koyu'
 };
 
 export const locales = { en, tr } satisfies Record<string, Messages>;
