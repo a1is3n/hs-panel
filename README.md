@@ -11,12 +11,13 @@ API does not expose (endpoints, client versions).
 
 Available: sign-in with roles (viewer/administrator), node, user, pre-auth key,
 API key and route management, an access policy editor (validated by Headscale
-before saving, with diff, history and restore), an audit log of every change, and
+before saving, with diff, history and restore), an audit log of every change,
 a node event history (online/offline, endpoint and client version changes) with
-live updates in the browser.
+live updates in the browser, a location view derived from configurable subnet
+maps, a cleanup report for stale and duplicate nodes (deletions are preceded by
+an online backup of Headscale's database), and client version tracking.
 
-Planned features: a location view derived from configurable subnet maps, a cleanup report for stale
-and duplicate nodes, and client version tracking. Authentication is pluggable
+Authentication is pluggable
 (LDAP first; local users and OIDC later). The UI is translated (English, Turkish).
 
 ## Design rules
@@ -70,6 +71,7 @@ hs-panel [-config FILE] serve | health | nodes | auth-check USER | hash-password
 - [Authentication and sessions](docs/authentication.md)
 - [Managing Headscale: API, safeguards, audit](docs/operations.md)
 - [Node events and live updates](docs/events.md)
+- [Reports: locations, cleanup, versions](docs/reports.md)
 - [Why a node can look online after it is gone](docs/stuck-online.md)
 - [Development](docs/development.md)
 

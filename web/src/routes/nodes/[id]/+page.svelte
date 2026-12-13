@@ -8,6 +8,7 @@
 	import { canPing, isAdmin } from '#lib/session.svelte.ts';
 	import Badge from '#lib/components/Badge.svelte';
 	import Modal from '#lib/components/Modal.svelte';
+	import PlaceBadge from '#lib/components/PlaceBadge.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import NodeActivity from '#lib/components/NodeActivity.svelte';
 	import PingCheck from '#lib/components/PingCheck.svelte';
@@ -102,7 +103,10 @@
 		const rows: [MessageKey, string][] = [
 			['nodes.hostname', x.hostname ?? ''],
 			['nodes.os', [x.os, x.os_version, x.device_model].filter(Boolean).join(' · ')],
-			['nodes.client', x.client_version ?? ''],
+			[
+				'nodes.client',
+				(x.client_version ?? '') + (node?.version_status === 'outdated' ? ` (${t('ver.outdated')})` : '')
+			],
 			['nodes.endpoints', (x.endpoints ?? []).join(', ')]
 		];
 		return rows.filter(([, v]) => v !== '');
@@ -141,6 +145,17 @@
 			<dd class="font-mono text-xs">{node.ips.join(', ')}</dd>
 			<dt class="text-slate-500">{t('nodes.lastSeen')}</dt>
 			<dd>{#if node.online}—{:else}<Time value={node.last_seen} />{/if}</dd>
+			{#if node.location}
+				<dt class="text-slate-500">{t('nodes.location')}</dt>
+				<dd data-testid="node-location">
+					<PlaceBadge place={node.location} online={node.online} />
+					{#if node.online && node.location.online_unexpected}
+						<span class="text-xs text-red-700">{t('loc.flag')}</span>
+					{:else if !node.online && node.last_seen}
+						<span class="text-xs text-slate-500">{t('loc.lastSeen')} <Time value={node.last_seen} /></span>
+					{/if}
+				</dd>
+			{/if}
 			<dt class="text-slate-500">{t('nodes.created')}</dt>
 			<dd><Time value={node.created_at} /></dd>
 			<dt class="text-slate-500">{t('nodes.expiry')}</dt>

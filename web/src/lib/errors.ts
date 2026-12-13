@@ -25,7 +25,10 @@ const known = new Set([
 	'ping_unavailable',
 	'ping_busy',
 	'ping_failed',
-	'ping_unrecognised'
+	'ping_unrecognised',
+	'backup_failed',
+	'backup_unavailable',
+	'node_changed'
 ]);
 
 /** Human-readable, translated message for an API error. */

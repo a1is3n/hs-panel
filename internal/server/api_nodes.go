@@ -27,19 +27,27 @@ func (s *Server) extras(r *http.Request) map[uint64]hsdb.NodeExtra {
 }
 
 func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
-	// The poller's snapshot serves every browser without another Headscale call.
+	body, err := s.currentNodes(r)
+	if err != nil {
+		s.writeHSError(w, "list nodes", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+// currentNodes returns the node list: the poller's snapshot when fresh (it
+// serves every browser without another Headscale call), else a new read.
+func (s *Server) currentNodes(r *http.Request) (nodesBody, error) {
 	if s.Feed != nil {
 		if snap, ok := s.Feed.Latest(); ok {
-			writeJSON(w, http.StatusOK, s.nodesFromSnapshot(snap))
-			return
+			return s.nodesFromSnapshot(snap), nil
 		}
 	}
 	ctx, cancel := s.hsCall(r)
 	defer cancel()
 	res, err := s.Headscale.API().ListNodes(ctx, &v1.ListNodesRequest{})
 	if err != nil {
-		s.writeHSError(w, "list nodes", err)
-		return
+		return nodesBody{}, err
 	}
 	extras := s.extras(r)
 	out := make([]NodeView, 0, len(res.GetNodes()))
@@ -47,7 +55,7 @@ func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
 		out = append(out, s.nodeView(n, extras))
 	}
 	sortNodes(out)
-	writeJSON(w, http.StatusOK, nodesBody{Nodes: out, At: s.now().UTC()})
+	return nodesBody{Nodes: out, At: s.now().UTC()}, nil
 }
 
 func sortNodes(n []NodeView) {
@@ -143,13 +151,23 @@ func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	s.deleteMu.Lock()
+	defer s.deleteMu.Unlock()
+	backup, ok := s.backupBeforeDelete(w, r, nodeTarget(before))
+	if !ok {
+		return
+	}
 	ctx, cancel := s.hsCall(r)
 	defer cancel()
 	_, err := s.Headscale.API().DeleteNode(ctx, &v1.DeleteNodeRequest{NodeId: id})
-	s.auditWrite(r, "node.delete", nodeTarget(before), err, map[string]any{
+	detail := map[string]any{
 		"user": before.GetUser().GetName(), "ips": before.GetIpAddresses(), "tags": before.GetTags(),
 		"approved_routes": before.GetApprovedRoutes(),
-	})
+	}
+	if backup != "" {
+		detail["backup"] = backup
+	}
+	s.auditWrite(r, "node.delete", nodeTarget(before), err, detail)
 	if err != nil {
 		s.writeHSError(w, "delete node", err)
 		return

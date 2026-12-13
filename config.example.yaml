@@ -109,3 +109,39 @@ events:
   poll_interval: 15s
   # How long events are kept (0 = forever).
   retention: 2160h
+
+# Where nodes are, inferred from the addresses each client reports (its LAN
+# addresses and its public address). The most specific matching network wins;
+# a node with addresses outside every network counts as "outside", one with
+# none as "unknown". Kinds: office, branch, vpn, other.
+locations:
+  - name: Head office
+    kind: office
+    networks: [10.10.0.0/16, 198.51.100.10/32]   # LAN and public address
+    # Tailscale should be off here: online nodes are listed in the report.
+    online_unexpected: true
+  - name: Branch Izmir
+    kind: branch
+    networks: [10.20.0.0/16]
+  - name: Remote-access VPN
+    kind: vpn
+    networks: [10.99.0.0/22]
+
+# Cleanup report (Reports → Cleanup).
+cleanup:
+  offline_warn: 14d      # listed from here
+  offline_remove: 30d    # marked as removal candidates from here
+  # Similar names are duplicate candidates only if one has been offline this long.
+  duplicate_stale: 7d
+  # Every deletion first backs up Headscale's database (online, through the
+  # read-only connection) here. The backups contain Headscale's private keys:
+  # keep the directory private. Default: <data_dir>/backups.
+  # backup_dir: /var/lib/hs-panel/backups
+  keep_backups: 20
+
+# Client version tracking (Reports → Versions). The panel never updates clients.
+versions:
+  # Fetched once a day; leave empty to disable the request.
+  latest_url: https://pkgs.tailscale.com/stable/?mode=json
+  # Pin the version to compare with instead (e.g. without internet access).
+  # latest: 1.106.5

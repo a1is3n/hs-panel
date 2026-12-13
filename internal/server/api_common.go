@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/a1is3n/hs-panel/internal/hsdb"
+	"github.com/a1is3n/hs-panel/internal/insight"
 	"github.com/a1is3n/hs-panel/internal/store"
 )
 
@@ -58,6 +59,15 @@ func (s *Server) writeHSError(w http.ResponseWriter, op string, err error) {
 		s.log().Warn("headscale error", "op", op, "err", err)
 		writeJSON(w, http.StatusBadGateway, body{"headscale_error", st.Message()})
 	}
+}
+
+// hsErrorMessage is a short, secret-free description of a Headscale error.
+func hsErrorMessage(err error) string {
+	st, _ := status.FromError(err)
+	if m := st.Message(); m != "" {
+		return m
+	}
+	return st.Code().String()
 }
 
 // decodeJSON reads a small JSON body strictly.
@@ -147,6 +157,12 @@ type NodeView struct {
 	SubnetRoutes    []string   `json:"subnet_routes"`
 	// From the read-only database, when configured.
 	Extra *hsdb.NodeExtra `json:"extra,omitempty"`
+	// Location is where the client's last reported endpoints place it (needs
+	// the database).
+	Location *insight.Place `json:"location,omitempty"`
+	// VersionStatus compares the client version with the latest stable
+	// release: current, outdated or unknown (needs the database).
+	VersionStatus string `json:"version_status,omitempty"`
 }
 
 func nonNil(s []string) []string {
@@ -172,8 +188,19 @@ func (s *Server) nodeView(n *v1.Node, extras map[uint64]hsdb.NodeExtra) NodeView
 	}
 	if x, ok := extras[v.ID]; ok {
 		v.Extra = &x
+		place := insight.Locate(x.Endpoints, s.Locations)
+		v.Location = &place
+		v.VersionStatus = s.latest().Status(x.ClientVersion, x.OS)
 	}
 	return v
+}
+
+// latest returns the release to compare client versions with, or nil.
+func (s *Server) latest() *insight.Latest {
+	if s.Releases == nil {
+		return nil
+	}
+	return s.Releases.Latest().Latest
 }
 
 func registerMethod(m v1.RegisterMethod) string {

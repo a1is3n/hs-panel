@@ -12,6 +12,9 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,8 +38,61 @@ type Config struct {
 	Auth Auth `yaml:"auth"`
 	// Events configures the poller and the node event history.
 	Events Events `yaml:"events"`
+	// Locations maps networks seen in client endpoints to places.
+	Locations []Location `yaml:"locations"`
+	// Cleanup configures the cleanup report and node deletion backups.
+	Cleanup Cleanup `yaml:"cleanup"`
+	// Versions configures client version tracking.
+	Versions Versions `yaml:"versions"`
 
 	trustedPrefixes []netip.Prefix
+}
+
+// Location is a place recognised by the networks in a client's endpoints
+// (the addresses the client reports, private LAN addresses and its public
+// address). The most specific matching network wins.
+type Location struct {
+	Name string `yaml:"name"`
+	// Kind is office, branch, vpn or other.
+	Kind     string   `yaml:"kind"`
+	Networks []string `yaml:"networks"`
+	// OnlineUnexpected marks places where the client should not be connected
+	// (e.g. Tailscale is meant to be off inside the office); such nodes are
+	// listed in the location report.
+	OnlineUnexpected bool `yaml:"online_unexpected"`
+
+	prefixes []netip.Prefix
+}
+
+// Prefixes returns the parsed networks (valid after Load).
+func (l Location) Prefixes() []netip.Prefix { return l.prefixes }
+
+// LocationKinds are the accepted location kinds.
+var LocationKinds = []string{"office", "branch", "vpn", "other"}
+
+// Cleanup configures the cleanup report.
+type Cleanup struct {
+	// OfflineWarn lists nodes offline for longer than this.
+	OfflineWarn Duration `yaml:"offline_warn"`
+	// OfflineRemove marks nodes offline for longer than this as removal candidates.
+	OfflineRemove Duration `yaml:"offline_remove"`
+	// DuplicateStale: a pair of similarly named nodes is a duplicate candidate
+	// only if at least one of them has been offline for longer than this.
+	DuplicateStale Duration `yaml:"duplicate_stale"`
+	// BackupDir holds the Headscale database backups taken before deletions
+	// (default: <data_dir>/backups). The backups contain Headscale's keys.
+	BackupDir string `yaml:"backup_dir"`
+	// KeepBackups is how many backups are kept (oldest are removed).
+	KeepBackups int `yaml:"keep_backups"`
+}
+
+// Versions configures client version tracking.
+type Versions struct {
+	// LatestURL returns Tailscale's current stable release as JSON
+	// (pkgs.tailscale.com). Empty disables the daily check.
+	LatestURL string `yaml:"latest_url"`
+	// Latest pins the version to compare with (e.g. 1.106.5); it overrides LatestURL.
+	Latest string `yaml:"latest"`
 }
 
 // Events configures the poller that records node events.
@@ -157,14 +213,26 @@ type Local struct {
 // Duration is a time.Duration that unmarshals from strings like "10s".
 type Duration time.Duration
 
-// UnmarshalYAML implements yaml.Unmarshaler.
+// UnmarshalYAML implements yaml.Unmarshaler. Besides Go durations ("15s",
+// "2h") it accepts whole days ("30d").
 func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
-	v, err := time.ParseDuration(n.Value)
+	v, err := parseDuration(n.Value)
 	if err != nil {
 		return fmt.Errorf("invalid duration %q: %w", n.Value, err)
 	}
 	*d = Duration(v)
 	return nil
+}
+
+func parseDuration(s string) (time.Duration, error) {
+	if days, ok := strings.CutSuffix(s, "d"); ok {
+		n, err := strconv.Atoi(days)
+		if err != nil || n < 0 || n > 36500 {
+			return 0, errors.New("days must be a whole number")
+		}
+		return time.Duration(n) * 24 * time.Hour, nil
+	}
+	return time.ParseDuration(s)
 }
 
 // Std returns the value as a time.Duration.
@@ -180,6 +248,13 @@ func Default() Config {
 			Timeout:  Duration(10 * time.Second),
 		},
 		Events: Events{PollInterval: Duration(15 * time.Second), Retention: Duration(90 * 24 * time.Hour)},
+		Cleanup: Cleanup{
+			OfflineWarn:    Duration(14 * 24 * time.Hour),
+			OfflineRemove:  Duration(30 * 24 * time.Hour),
+			DuplicateStale: Duration(7 * 24 * time.Hour),
+			KeepBackups:    20,
+		},
+		Versions: Versions{LatestURL: "https://pkgs.tailscale.com/stable/?mode=json"},
 		Auth: Auth{
 			Provider: "ldap",
 			Session: Session{
@@ -276,6 +351,23 @@ func (c *Config) validate() error {
 	if c.Listen == "" {
 		add("listen is empty")
 	}
+	c.validateLocations(add)
+	cl := c.Cleanup
+	if cl.OfflineWarn <= 0 || cl.OfflineRemove < cl.OfflineWarn {
+		add("cleanup: offline_warn must be positive and not above offline_remove")
+	}
+	if cl.DuplicateStale <= 0 {
+		add("cleanup.duplicate_stale must be positive")
+	}
+	if cl.KeepBackups < 1 {
+		add("cleanup.keep_backups must be at least 1")
+	}
+	if u := c.Versions.LatestURL; u != "" && !strings.HasPrefix(u, "https://") {
+		add("versions.latest_url must be an https URL")
+	}
+	if v := c.Versions.Latest; v != "" && !versionRe.MatchString(v) {
+		add("versions.latest must look like 1.106.5")
+	}
 	if c.Events.PollInterval < Duration(5*time.Second) {
 		add("events.poll_interval must be at least 5s (every poll costs Headscale a bcrypt check)")
 	}
@@ -362,6 +454,36 @@ func (c *Config) validate() error {
 		add("auth.provider must be ldap or local, got %q", a.Provider)
 	}
 	return errors.Join(errs...)
+}
+
+var versionRe = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+
+func (c *Config) validateLocations(add func(string, ...any)) {
+	names := map[string]bool{}
+	for i := range c.Locations {
+		l := &c.Locations[i]
+		l.prefixes = nil
+		if l.Name == "" {
+			add("locations[%d]: name is empty", i)
+		} else if names[l.Name] {
+			add("locations: duplicate name %q", l.Name)
+		}
+		names[l.Name] = true
+		if !slices.Contains(LocationKinds, l.Kind) {
+			add("locations[%d] (%s): kind must be one of %v", i, l.Name, LocationKinds)
+		}
+		if len(l.Networks) == 0 {
+			add("locations[%d] (%s): no networks", i, l.Name)
+		}
+		for _, n := range l.Networks {
+			p, err := netip.ParsePrefix(n)
+			if err != nil {
+				add("locations[%d] (%s): bad network %q", i, l.Name, n)
+				continue
+			}
+			l.prefixes = append(l.prefixes, p.Masked())
+		}
+	}
 }
 
 // TrustedProxyPrefixes returns the parsed trusted_proxies.

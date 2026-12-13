@@ -20,6 +20,7 @@ import (
 	"github.com/a1is3n/hs-panel/internal/auth"
 	"github.com/a1is3n/hs-panel/internal/headscale"
 	"github.com/a1is3n/hs-panel/internal/hsdb"
+	"github.com/a1is3n/hs-panel/internal/insight"
 	"github.com/a1is3n/hs-panel/internal/store"
 )
 
@@ -34,6 +35,8 @@ type HeadscaleAPI interface {
 type DBProbe interface {
 	NodeCount(ctx context.Context) (int, error)
 	NodeExtras(ctx context.Context) (map[uint64]hsdb.NodeExtra, error)
+	// Backup copies the database into dir and returns the file's path.
+	Backup(ctx context.Context, dir string, now time.Time) (string, error)
 }
 
 // Store is the subset of the panel database the server needs.
@@ -86,6 +89,17 @@ type Server struct {
 	// Feed is the poller; nil disables the event stream and node list cache.
 	Feed NodeFeed
 
+	// Locations maps endpoint networks to places (may be empty).
+	Locations []insight.Location
+	// Cleanup holds the cleanup report thresholds and backup settings.
+	Cleanup CleanupConfig
+	// Releases reports Tailscale's current stable release; nil disables
+	// version comparison.
+	Releases ReleaseSource
+
+	// deleteMu serialises deletions (each takes a database backup first).
+	deleteMu sync.Mutex
+
 	// Pinger pings nodes through Headscale's debug listener; nil disables it.
 	Pinger NodePinger
 	pings  pingLimiter
@@ -135,6 +149,9 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/preauthkeys", s.listPreAuthKeys)
 			r.Post("/nodes/{id}/ping", s.pingNode)
 			r.Get("/events", s.listEvents)
+			r.Get("/reports/locations", s.locationReport)
+			r.Get("/reports/cleanup", s.cleanupReport)
+			r.Get("/reports/versions", s.versionReport)
 			r.Get("/events/stream", s.stream)
 			r.Get("/policy", s.getPolicy)
 			r.Get("/policy/versions", s.listPolicyVersions)
@@ -150,6 +167,7 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/nodes/{id}/rename", s.renameNode)
 				r.Post("/nodes/{id}/expire", s.expireNode)
 				r.Delete("/nodes/{id}", s.deleteNode)
+				r.Post("/cleanup/delete", s.cleanupDelete)
 				r.Put("/nodes/{id}/tags", s.setNodeTags)
 				r.Put("/nodes/{id}/routes", s.setNodeRoutes)
 
