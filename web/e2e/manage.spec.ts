@@ -143,18 +143,17 @@ test('admin approves a route and sees it on the routes page', async ({ page }) =
 test('admin creates, expires and deletes a pre-auth key', async ({ page }) => {
 	await page.goto('/keys');
 	await signIn(page, 'dev-admin', 'admin-dev-password');
-	await expect(page.locator('tbody tr').first()).toBeVisible();
-	// Other keys (e.g. dev/clients.sh's) may exist: find ours as the new row.
-	const before = new Set(
-		await page.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.dataset.testid))
-	);
-
 	await page.getByRole('button', { name: 'New key' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('User').selectOption('carol');
 	await dialog.getByLabel('Valid for').selectOption('1h');
 	await dialog.getByLabel(/Reusable/).check();
+	// Other keys (e.g. dev/clients.sh's) may exist: take our key's ID from the response.
+	const created = page.waitForResponse(
+		(r) => r.request().method() === 'POST' && r.url().endsWith('/api/v1/preauthkeys') && r.ok()
+	);
 	await dialog.getByRole('button', { name: 'New key' }).click();
+	const id = `preauthkey-${(await (await created).json()).key.id}`;
 
 	const secret = (await dialog.getByTestId('new-key').textContent()) ?? '';
 	expect(secret).toMatch(/^hskey-auth-/);
@@ -163,11 +162,6 @@ test('admin creates, expires and deletes a pre-auth key', async ({ page }) => {
 	// The secret is never shown again.
 	await expect(page.getByText(secret)).toHaveCount(0);
 
-	await expect(page.locator('tbody tr')).toHaveCount(before.size + 1);
-	const ids = await page
-		.locator('tbody tr')
-		.evaluateAll((rows) => rows.map((r) => r.dataset.testid));
-	const id = ids.find((i) => !before.has(i))!;
 	const row = page.getByTestId(id);
 	await expect(row).toContainText('carol');
 	await row.getByRole('button', { name: 'Expire' }).click();
