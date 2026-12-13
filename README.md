@@ -1,0 +1,67 @@
+# hs-panel
+
+A lightweight, fast web panel for [Headscale](https://github.com/juanfont/headscale).
+
+> **Status:** early development (stage 0: skeleton). Not ready for production use.
+
+hs-panel is a single Go binary with an embedded SvelteKit UI. It talks to
+Headscale over its gRPC API for everything that changes state, and can
+optionally read Headscale's SQLite database **strictly read-only** for data the
+API does not expose (endpoints, client versions).
+
+Planned features: node/user/pre-auth-key/route management, a structured ACL
+editor with pre-save validation and history, connection event history, a
+location view derived from configurable subnet maps, a cleanup report for stale
+and duplicate nodes, and client version tracking. Authentication is pluggable
+(LDAP first; local users and OIDC later). The UI is translated (English, Turkish).
+
+## Design rules
+
+- **Writes only via gRPC.** The panel never writes to Headscale's database; it is
+  opened with `mode=ro` and `query_only`, enforced by tests.
+- **No secrets in config files or logs.** The API key is read from a file or an
+  environment variable and masked in all output.
+- **Nothing environment-specific in code.** Domains, subnets, group names and
+  branding belong in `config.yaml`.
+
+## Compatibility
+
+Developed and tested against Headscale **0.29.8**.
+
+## Quick start (development)
+
+Requirements: Go 1.27+, Node 24+, Docker.
+
+```sh
+git config core.hooksPath .githooks   # secret scan before each commit
+make dev-up dev-seed                  # throwaway Headscale 0.29.8 on 127.0.0.1
+make test test-integration
+make build
+./bin/hs-panel -config dev/panel.yaml nodes
+./bin/hs-panel -config dev/panel.yaml serve   # http://127.0.0.1:8480
+```
+
+`make dev-run` runs the panel with `go run`; `cd web && npm run dev` serves the UI
+with hot reload and proxies `/api` to it.
+
+## Configuration
+
+See [`config.example.yaml`](config.example.yaml). Environment overrides:
+`HS_PANEL_CONFIG`, `HS_PANEL_LISTEN`, `HS_PANEL_GRPC_ADDR`,
+`HS_PANEL_API_KEY_FILE`, `HS_PANEL_API_KEY`.
+
+## CLI
+
+```
+hs-panel [-config FILE] serve | health | nodes | version
+```
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Development](docs/development.md)
+
+## License
+
+[MIT](LICENSE). Third-party code is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

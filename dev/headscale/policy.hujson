@@ -1,0 +1,17 @@
+// hs-panel development policy (fake data)
+{
+  "groups": {
+    "group:admins": ["alice@", "svc@"],
+    "group:finance": ["bob@"],
+  },
+  "tagOwners": {
+    "tag:router": ["group:admins"],
+  },
+  "hosts": {
+    "internal": "10.0.0.0/8",
+  },
+  "acls": [
+    {"action": "accept", "src": ["group:admins"], "dst": ["*:*"]},
+    {"action": "accept", "src": ["group:finance"], "dst": ["internal:443,3389"]},
+  ],
+}

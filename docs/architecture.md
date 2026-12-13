@@ -1,0 +1,49 @@
+# Architecture
+
+```
+Browser ──HTTPS── reverse proxy ── hs-panel (Go binary + embedded SvelteKit SPA)
+                                     ├─ gRPC + API key ─► Headscale  (all writes, lists)
+                                     ├─ SQLite, read-only ─► Headscale db.sqlite (optional)
+                                     ├─ own SQLite (panel.db): events, audit log, settings   [planned]
+                                     └─ auth provider: LDAP / local / OIDC                    [planned]
+```
+
+## Components
+
+| Package | Role |
+|---|---|
+| `cmd/hs-panel` | CLI entry point: `serve`, `health`, `nodes`, `version` |
+| `internal/config` | YAML config + environment overrides; secrets from file/env only |
+| `internal/headscale` | gRPC client wrapper (bearer API key), `/version` lookup, health |
+| `internal/hsdb` | Read-only access to Headscale's SQLite (`mode=ro`, `query_only`) |
+| `internal/server` | HTTP router: JSON API under `/api/v1`, SPA fallback, security headers |
+| `internal/webui` | `embed.FS` with the built UI (`make web` copies `web/build` here) |
+| `web/` | SvelteKit (adapter-static, Svelte 5, Tailwind, TypeScript, i18n) |
+
+## Principles
+
+- **Headscale's database is never written.** All state changes use gRPC. The
+  read-only handle is enforced at SQLite level; `internal/hsdb` tests prove
+  INSERT/UPDATE/DELETE/DDL fail.
+- **One poller, many browsers** (planned): the backend polls Headscale once and
+  pushes changes to browsers via Server-Sent Events.
+- **Configuration over code**: location subnet maps, auth groups, branding.
+- **Small footprint**: target < 100 MB RSS, < 200 KB gzipped JS on first load,
+  node list < 300 ms server time at 150 nodes.
+
+## Read-only database and WAL
+
+Headscale uses SQLite in WAL mode. A read-only connection needs the `-wal` and
+`-shm` files to exist. When mounting the data directory read-only into a
+container, mount the directory (not only `db.sqlite`) so these files are visible.
+
+## Cost of a gRPC call
+
+Headscale verifies the API key with bcrypt on **every** gRPC request
+(`hscontrol/db/api_key.go`), which costs roughly 80 ms of server CPU per call
+(measured against 0.29.8, even for `Health`). The panel therefore:
+
+- polls with as few calls as possible (one `ListNodes` per cycle) and serves
+  all browsers from that snapshot;
+- never fans out one RPC per node;
+- keeps the health check on a slow interval.

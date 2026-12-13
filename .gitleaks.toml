@@ -1,0 +1,37 @@
+# gitleaks configuration: default rules plus project-specific ones.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "headscale-api-key"
+description = "Headscale API key"
+regex = '''hskey-api-[A-Za-z0-9_-]{8,}'''
+keywords = ["hskey-api-"]
+
+[[rules]]
+id = "headscale-preauth-key"
+description = "Headscale pre-auth key"
+regex = '''hskey-auth-[A-Za-z0-9_-]{8,}'''
+keywords = ["hskey-auth-"]
+
+[[rules]]
+id = "tailscale-private-key"
+description = "Tailscale/Headscale private key"
+regex = '''privkey:[0-9a-f]{64}'''
+keywords = ["privkey:"]
+
+[[allowlists]]
+description = "Build output and dependencies"
+paths = [
+  '''web/node_modules/''',
+  '''web/build/''',
+  '''web/\.svelte-kit/''',
+  '''internal/webui/dist/''',
+  '''dev/data/''',
+  '''dev/\.secrets/''',
+]
+
+[[allowlists]]
+description = "go.sum checksum lines (e.g. modernc.org/token ... h1:...)"
+regexTarget = "line"
+regexes = ['''(^|\s)v[0-9][^ ]* h1:[A-Za-z0-9+/]{43}=''']

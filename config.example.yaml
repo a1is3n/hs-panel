@@ -1,0 +1,24 @@
+# hs-panel example configuration. Copy to config.yaml (git-ignored) and adjust.
+# Every value can be left out to use the default shown here.
+
+# Address the panel listens on. Put it behind a TLS reverse proxy.
+listen: 127.0.0.1:8480
+
+headscale:
+  # Headscale gRPC endpoint (grpc_listen_addr in Headscale's config).
+  grpc_addr: headscale:50443
+  # Plain-text gRPC. Only for a private docker network or localhost
+  # (requires grpc_allow_insecure: true in Headscale).
+  grpc_insecure: false
+  # Headscale HTTP URL, used for /health and /version. Optional.
+  url: http://headscale:8080
+  # Headscale's SQLite database. Optional; opened strictly read-only
+  # (mode=ro, query_only) for data the gRPC API does not expose.
+  # Mount it read-only into the container as well.
+  db_path: /var/lib/headscale/db.sqlite
+  # File containing a Headscale API key (`headscale apikeys create`).
+  # The key itself is never put in this file. Alternatives:
+  # HS_PANEL_API_KEY_FILE or HS_PANEL_API_KEY environment variables.
+  api_key_file: /run/secrets/headscale_api_key
+  # Upper bound for a single call to Headscale.
+  timeout: 10s

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Blocks commits that contain secrets or Headscale runtime data.
+# Enable once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+
+pattern='(^|/)(db\.sqlite[^/]*|[^/]*\.db|noise_private\.key|derp_server_private\.key|api_key|config\.yaml)$'
+bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -E "$pattern" | grep -vx 'dev/headscale/config.yaml' || true)
+if [ -n "$bad" ]; then
+  echo "pre-commit: refusing to commit runtime data / secrets:" >&2
+  echo "$bad" >&2
+  exit 1
+fi
+
+# Scan the staged diff via stdin: works in worktrees and inside docker alike.
+top=$(git rev-parse --show-toplevel)
+if command -v gitleaks >/dev/null 2>&1; then
+  scan() { gitleaks stdin --config "$top/.gitleaks.toml" --redact --no-banner; }
+elif command -v docker >/dev/null 2>&1; then
+  scan() { docker run --rm -i -v "$top/.gitleaks.toml:/gitleaks.toml:ro" \
+             ghcr.io/gitleaks/gitleaks:v8.30.1 stdin --config /gitleaks.toml --redact --no-banner; }
+else
+  echo "pre-commit: gitleaks not found (install it or docker); secret scan skipped" >&2
+  exit 0
+fi
+git diff --cached --no-color -U0 | scan

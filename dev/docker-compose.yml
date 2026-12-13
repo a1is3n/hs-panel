@@ -1,0 +1,16 @@
+# hs-panel development environment: a separate, throwaway Headscale 0.29.8 instance.
+# Data lives in dev/data (git-ignored).
+name: hs-panel-dev
+services:
+  headscale:
+    image: headscale/headscale:0.29.8
+    container_name: hs-panel-dev-headscale
+    command: serve
+    restart: unless-stopped
+    volumes:
+      - ./headscale/config.yaml:/etc/headscale/config.yaml:ro
+      - ./data:/var/lib/headscale
+    ports:
+      - "127.0.0.1:18080:8080"   # HTTP (tailscale clients, /health, /version)
+      - "127.0.0.1:15443:50443"  # gRPC (insecure, localhost only)
+      - "127.0.0.1:19090:9090"   # metrics/debug
