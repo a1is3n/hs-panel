@@ -8,15 +8,32 @@ const known = new Set([
 	'provider_unavailable',
 	'cross_origin',
 	'csrf',
-	'forbidden'
+	'forbidden',
+	'not_found',
+	'invalid_name',
+	'invalid_tag',
+	'invalid_route',
+	'invalid_expiry',
+	'user_or_tags_required',
+	'own_api_key',
+	'headscale_unavailable',
+	'headscale_auth',
+	'already_exists'
 ]);
 
 /** Human-readable, translated message for an API error. */
 export function errorText(e: unknown): string {
 	if (e instanceof ApiError) {
 		if (e.code === 'rate_limited') return tf('error.rate_limited', { s: e.retryAfter ?? 60 });
+		if (e.code === 'user_has_nodes')
+			return tf('error.user_has_nodes', { n: Number(e.body?.nodes ?? 0) });
+		// Headscale explained why it refused the change; show its words.
+		if (e.detail && !known.has(e.code)) return tf('error.headscale', { msg: e.detail });
+		if (e.detail) return `${t(('error.' + e.code) as MessageKey)} (${e.detail})`;
 		if (known.has(e.code)) return t(('error.' + e.code) as MessageKey);
 		return tf('error.generic', { code: e.code });
 	}
-	return tf('error.generic', { code: e instanceof Error ? e.message : String(e) });
+	return tf('error.generic', {
+		code: e instanceof Error ? e.message : String(e)
+	});
 }

@@ -17,8 +17,11 @@ func fixture(t *testing.T) string {
 	defer w.Close()
 	for _, q := range []string{
 		`PRAGMA journal_mode=WAL`,
-		`CREATE TABLE nodes (id INTEGER PRIMARY KEY, hostname TEXT)`,
-		`INSERT INTO nodes (hostname) VALUES ('node-a'), ('node-b')`,
+		`CREATE TABLE nodes (id INTEGER PRIMARY KEY, hostname TEXT, host_info TEXT, endpoints TEXT, updated_at datetime, deleted_at datetime)`,
+		`INSERT INTO nodes (hostname, host_info, endpoints, updated_at) VALUES
+			('node-a', '{"IPNVersion":"1.92.3-t0123","OS":"windows","OSVersion":"10.0.26100.1","Hostname":"NODE-A","DeviceModel":"ZBook"}',
+			 '["192.0.2.10:41641","10.20.0.5:41641"]', '2026-12-13 15:39:43.235739358+00:00'),
+			('node-b', 'not json', NULL, NULL)`,
 	} {
 		if _, err := w.Exec(q); err != nil {
 			t.Fatal(err)
@@ -58,6 +61,27 @@ func TestWritesAreRejected(t *testing.T) {
 	}
 	if n, _ := d.NodeCount(context.Background()); n != 2 {
 		t.Fatalf("data changed: %d nodes", n)
+	}
+}
+
+func TestNodeExtras(t *testing.T) {
+	d, err := Open(context.Background(), fixture(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	x, err := d.NodeExtras(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := x[1]
+	if a.ClientVersion != "1.92.3-t0123" || a.OS != "windows" || a.Hostname != "NODE-A" ||
+		len(a.Endpoints) != 2 || a.UpdatedAt.IsZero() || a.UpdatedAt.Year() != 2026 {
+		t.Fatalf("node a: %+v", a)
+	}
+	b := x[2]
+	if b.Hostname != "node-b" || b.OS != "" || b.Endpoints == nil || len(b.Endpoints) != 0 {
+		t.Fatalf("node b (bad JSON must degrade gracefully): %+v", b)
 	}
 }
 

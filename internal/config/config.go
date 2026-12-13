@@ -45,6 +45,9 @@ type Headscale struct {
 	GRPCInsecure bool `yaml:"grpc_insecure"`
 	// URL is Headscale's HTTP base URL, used for /health and /version. Optional.
 	URL string `yaml:"url"`
+	// PublicURL is the URL clients use (--login-server). Optional; enables
+	// ready-made client commands when creating pre-auth keys.
+	PublicURL string `yaml:"public_url"`
 	// DBPath is Headscale's SQLite database. Optional; it is only ever opened read-only.
 	DBPath string `yaml:"db_path"`
 	// APIKeyFile is a file holding the Headscale API key.
@@ -218,6 +221,7 @@ func load(path string, getenv func(string) string, readFile func(string) ([]byte
 		c.Auth.LDAP.BindPasswordFile = v
 	}
 	c.Headscale.URL = strings.TrimRight(c.Headscale.URL, "/")
+	c.Headscale.PublicURL = strings.TrimRight(c.Headscale.PublicURL, "/")
 
 	var err error
 	if c.Headscale.APIKey, err = secret(readFile, env, c.Headscale.APIKeyFile, "API_KEY", "API key"); err != nil {
@@ -275,6 +279,9 @@ func (c *Config) validate() error {
 	}
 	if c.Headscale.Timeout <= 0 {
 		add("headscale.timeout must be positive")
+	}
+	if p := c.Headscale.PublicURL; p != "" && !strings.HasPrefix(p, "https://") && !strings.HasPrefix(p, "http://") {
+		add("headscale.public_url must be an http(s) URL")
 	}
 
 	a := c.Auth

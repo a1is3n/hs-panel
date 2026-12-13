@@ -52,7 +52,10 @@ func auditName(u string) string {
 func (s *Server) audit(r *http.Request, e store.AuditEntry, detail any) {
 	e.At = s.now()
 	e.IP = clientIP(r, s.TrustedProxies)
-	if err := s.Store.Audit(r.Context(), e, detail); err != nil {
+	// Record even if the client went away: the change may already be done.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+	defer cancel()
+	if err := s.Store.Audit(ctx, e, detail); err != nil {
 		// Auditing must not silently disappear: log loudly.
 		s.log().Error("audit write failed", "action", e.Action, "actor", e.Actor, "err", err)
 	}

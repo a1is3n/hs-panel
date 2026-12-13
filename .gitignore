@@ -1,6 +1,6 @@
 # Secrets and runtime data — never committed
-dev/data/
-dev/.secrets/
+dev/data
+dev/.secrets
 dev/panel-data/
 config.yaml
 !dev/headscale/config.yaml

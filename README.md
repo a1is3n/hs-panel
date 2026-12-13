@@ -2,14 +2,17 @@
 
 A lightweight, fast web panel for [Headscale](https://github.com/juanfont/headscale).
 
-> **Status:** early development (stage 1: login, roles, audit log). Not ready for production use.
+> **Status:** early development (stage 2: login, roles, audit log; node, user, key and route management). Not ready for production use.
 
 hs-panel is a single Go binary with an embedded SvelteKit UI. It talks to
 Headscale over its gRPC API for everything that changes state, and can
 optionally read Headscale's SQLite database **strictly read-only** for data the
 API does not expose (endpoints, client versions).
 
-Planned features: node/user/pre-auth-key/route management, a structured ACL
+Available: sign-in with roles (viewer/administrator), node, user, pre-auth key,
+API key and route management, and an audit log of every change.
+
+Planned features: a structured ACL
 editor with pre-save validation and history, connection event history, a
 location view derived from configurable subnet maps, a cleanup report for stale
 and duplicate nodes, and client version tracking. Authentication is pluggable
@@ -62,6 +65,7 @@ hs-panel [-config FILE] serve | health | nodes | auth-check USER | hash-password
 
 - [Architecture](docs/architecture.md)
 - [Authentication and sessions](docs/authentication.md)
+- [Managing Headscale: API, safeguards, audit](docs/operations.md)
 - [Development](docs/development.md)
 
 ## License

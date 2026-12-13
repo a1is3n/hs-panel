@@ -170,7 +170,13 @@ func serve(ctx context.Context, cfg *config.Config, hs *headscale.Client) error 
 			CookieName:   a.Session.CookieName,
 			CookieSecure: a.Session.CookieSecure,
 		},
-		TrustedProxies: cfg.TrustedProxyPrefixes(),
+		TrustedProxies:   cfg.TrustedProxyPrefixes(),
+		HeadscaleTimeout: cfg.Headscale.Timeout.Std(),
+		PublicURL:        cfg.Headscale.PublicURL,
+		OwnAPIKeyPrefix:  server.APIKeyPrefix(cfg.Headscale.APIKey),
+	}
+	if s.OwnAPIKeyPrefix == "" {
+		log.Warn("API key format not recognised; revoking API keys from the panel is disabled")
 	}
 	db, err := openDB(ctx, cfg)
 	if err != nil {

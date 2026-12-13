@@ -14,20 +14,25 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	v1 "github.com/juanfont/headscale/gen/go/headscale/v1"
 
 	"github.com/a1is3n/hs-panel/internal/auth"
 	"github.com/a1is3n/hs-panel/internal/headscale"
+	"github.com/a1is3n/hs-panel/internal/hsdb"
 	"github.com/a1is3n/hs-panel/internal/store"
 )
 
-// HeadscaleAPI is the subset of the Headscale client the server needs.
+// HeadscaleAPI is what the server needs from the Headscale client.
 type HeadscaleAPI interface {
 	Health(ctx context.Context) headscale.Health
+	// API is the generated gRPC client; every write goes through it.
+	API() v1.HeadscaleServiceClient
 }
 
-// DBProbe reports on the read-only Headscale database, if configured.
+// DBProbe reads the Headscale database (read-only), if configured.
 type DBProbe interface {
 	NodeCount(ctx context.Context) (int, error)
+	NodeExtras(ctx context.Context) (map[uint64]hsdb.NodeExtra, error)
 }
 
 // Store is the subset of the panel database the server needs.
@@ -63,6 +68,13 @@ type Server struct {
 	TrustedProxies []netip.Prefix
 	// Now is the clock (tests replace it).
 	Now func() time.Time
+	// HeadscaleTimeout bounds each Headscale call made for a request.
+	HeadscaleTimeout time.Duration
+	// PublicURL is Headscale's public URL, used in generated client commands.
+	PublicURL string
+	// OwnAPIKeyPrefix identifies the panel's own API key, which cannot be
+	// revoked from the panel.
+	OwnAPIKeyPrefix string
 }
 
 func (s *Server) now() time.Time {
@@ -98,9 +110,36 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/auth/logout", s.logout)
 			r.Get("/health", s.health)
 
+			// Read: any role.
+			r.Get("/nodes", s.listNodes)
+			r.Get("/nodes/{id}", s.getNode)
+			r.Get("/routes", s.listRoutes)
+			r.Get("/users", s.listUsers)
+			r.Get("/preauthkeys", s.listPreAuthKeys)
+
+			// Write and sensitive reads: admin only.
 			r.Group(func(r chi.Router) {
 				r.Use(requireRole(auth.RoleAdmin))
 				r.Get("/audit", s.listAudit)
+				r.Get("/apikeys", s.listAPIKeys)
+
+				r.Post("/nodes/register", s.registerNode)
+				r.Post("/nodes/{id}/rename", s.renameNode)
+				r.Post("/nodes/{id}/expire", s.expireNode)
+				r.Delete("/nodes/{id}", s.deleteNode)
+				r.Put("/nodes/{id}/tags", s.setNodeTags)
+				r.Put("/nodes/{id}/routes", s.setNodeRoutes)
+
+				r.Post("/users", s.createUser)
+				r.Post("/users/{id}/rename", s.renameUser)
+				r.Delete("/users/{id}", s.deleteUser)
+
+				r.Post("/preauthkeys", s.createPreAuthKey)
+				r.Post("/preauthkeys/{id}/expire", s.expirePreAuthKey)
+				r.Delete("/preauthkeys/{id}", s.deletePreAuthKey)
+
+				r.Post("/apikeys/{prefix}/expire", s.apiKeyAction("expire"))
+				r.Delete("/apikeys/{prefix}", s.apiKeyAction("delete"))
 			})
 		})
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
