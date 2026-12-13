@@ -64,6 +64,9 @@ func TestDefaults(t *testing.T) {
 	if c.Headscale.APIKey != "secret-key" {
 		t.Fatal("API key not read from env")
 	}
+	if c.Events.PollInterval.Std() != 15*time.Second || c.Events.Retention.Std() != 90*24*time.Hour {
+		t.Fatalf("unexpected events defaults: %+v", c.Events)
+	}
 }
 
 func TestFullLDAPConfig(t *testing.T) {
@@ -138,6 +141,8 @@ auth:
 		"filter w/o username":   sprintf(ldap, "ldaps://dc", ", user_filter: '(uid=x)'"),
 		"bad group mode":        sprintf(ldap, "ldaps://dc", ", group_mode: magic"),
 		"inline ldap password":  sprintf(ldap, "ldaps://dc", ", bind_password: x"),
+		"poll too often":        minimal + "events: {poll_interval: 1s}\n",
+		"negative retention":    minimal + "events: {retention: -1h}\n",
 		"missing password file": strings.Replace(sprintf(ldap, "ldaps://dc", ""), "/pw", "/nope", 1),
 	}
 	for name, yml := range cases {

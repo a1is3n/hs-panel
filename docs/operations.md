@@ -13,7 +13,7 @@ Request bodies are JSON (`Content-Type: application/json`).
 
 | Method | Path | Role | Body | Notes |
 |---|---|---|---|---|
-| GET | `/nodes` | viewer | | Nodes, enriched with host info from the read-only database when configured |
+| GET | `/nodes` | viewer | | Nodes, enriched with host info from the read-only database when configured; served from the poller's snapshot ([events](events.md)) |
 | GET | `/nodes/{id}` | viewer | | |
 | POST | `/nodes/register` | admin | `{user, auth_id}` | Completes an interactive login; `auth_id` may be the ID, the register URL or the whole CLI command |
 | POST | `/nodes/{id}/rename` | admin | `{name}` | |

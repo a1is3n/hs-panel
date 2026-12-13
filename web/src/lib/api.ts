@@ -210,7 +210,7 @@ const put = <T>(path: string, body: unknown) => api<T>(path, { method: 'PUT', bo
 const del = (path: string) => api<void>(path, { method: 'DELETE' });
 
 export const nodes = {
-	list: () => api<{ nodes: Node[] }>('/nodes').then((r) => r.nodes),
+	list: () => api<{ nodes: Node[]; at: string }>('/nodes').then((r) => r.nodes),
 	get: (id: number) => api<Node>(`/nodes/${id}`),
 	rename: (id: number, name: string) => post<Node>(`/nodes/${id}/rename`, { name }),
 	expire: (id: number) => post<Node>(`/nodes/${id}/expire`),
@@ -284,4 +284,34 @@ export const policy = {
 		post<{ policy?: Policy; unchanged?: boolean }>(`/policy/versions/${id}/restore`, {
 			base_sha256
 		})
+};
+
+// ---- node events ----
+
+export type NodeEventType =
+	'added' | 'removed' | 'online' | 'offline' | 'renamed' | 'endpoints' | 'client_version' | 'os';
+
+export interface NodeEvent {
+	id: number;
+	at: string;
+	node_id: number;
+	node_name: string;
+	user: string;
+	type: NodeEventType;
+	old: string;
+	new: string;
+}
+
+export const listEvents = (q: {
+	node?: number;
+	types?: string[];
+	before?: number;
+	limit?: number;
+}) => {
+	const p = new URLSearchParams();
+	if (q.node) p.set('node', String(q.node));
+	if (q.types?.length) p.set('type', q.types.join(','));
+	if (q.before) p.set('before', String(q.before));
+	p.set('limit', String(q.limit ?? 100));
+	return api<{ events: NodeEvent[] }>('/events?' + p).then((r) => r.events);
 };

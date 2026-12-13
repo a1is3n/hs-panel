@@ -23,6 +23,7 @@ import (
 	"github.com/a1is3n/hs-panel/internal/config"
 	"github.com/a1is3n/hs-panel/internal/headscale"
 	"github.com/a1is3n/hs-panel/internal/hsdb"
+	"github.com/a1is3n/hs-panel/internal/poller"
 	"github.com/a1is3n/hs-panel/internal/server"
 	"github.com/a1is3n/hs-panel/internal/store"
 	"github.com/a1is3n/hs-panel/internal/webui"
@@ -193,6 +194,14 @@ func serve(ctx context.Context, cfg *config.Config, hs *headscale.Client) error 
 	}
 
 	go purgeSessions(ctx, st, a.Session.IdleTimeout.Std(), log)
+
+	p := &poller.Poller{Source: hs, Store: st, Interval: cfg.Events.PollInterval.Std(),
+		Retention: cfg.Events.Retention.Std(), Log: log}
+	if db != nil {
+		p.Extras = db
+	}
+	s.Feed = p
+	go p.Run(ctx)
 
 	srv := &http.Server{
 		Addr:              cfg.Listen,

@@ -171,3 +171,58 @@ func TestPolicyVersions(t *testing.T) {
 		t.Fatalf("missing: %v", err)
 	}
 }
+
+func TestNodeEvents(t *testing.T) {
+	st, _ := open(t)
+	ctx := context.Background()
+	t0 := time.Unix(1_800_000_000, 0)
+	evs := []NodeEvent{
+		{At: t0, NodeID: 1, NodeName: "a", User: "u", Type: "online"},
+		{At: t0.Add(time.Hour), NodeID: 2, NodeName: "b", User: "u", Type: "offline"},
+		{At: t0.Add(2 * time.Hour), NodeID: 1, NodeName: "a", User: "u", Type: "endpoints", Old: "x", New: "y"},
+	}
+	if err := st.AddNodeEvents(ctx, evs); err != nil || evs[2].ID == 0 {
+		t.Fatalf("add: %v %+v", err, evs)
+	}
+	all, _ := st.ListNodeEvents(ctx, EventQuery{})
+	if len(all) != 3 || all[0].Type != "endpoints" || all[0].New != "y" {
+		t.Fatalf("all: %+v", all)
+	}
+	one, _ := st.ListNodeEvents(ctx, EventQuery{NodeID: 1, Types: []string{"online", "offline"}})
+	if len(one) != 1 || one[0].Type != "online" {
+		t.Fatalf("filtered: %+v", one)
+	}
+	page, _ := st.ListNodeEvents(ctx, EventQuery{BeforeID: all[0].ID, Limit: 1})
+	if len(page) != 1 || page[0].ID != all[1].ID {
+		t.Fatalf("page: %+v", page)
+	}
+	if n, _ := st.PurgeNodeEvents(ctx, t0.Add(90*time.Minute)); n != 2 {
+		t.Fatalf("purged %d", n)
+	}
+
+	if err := st.SaveNodeStates(ctx, map[uint64]string{1: `{"a":1}`, 2: "{}"}, t0); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.SaveNodeStates(ctx, map[uint64]string{3: "{}"}, t0)
+	if s, _ := st.NodeStates(ctx); len(s) != 1 || s[3] != "{}" {
+		t.Fatalf("states: %v", s)
+	}
+}
+
+func TestPeekSessionDoesNotTouch(t *testing.T) {
+	st, _ := open(t)
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	tok, _ := NewToken()
+	if err := st.CreateSession(ctx, tok, Session{Username: "u", Role: "admin", CSRFToken: "c",
+		CreatedAt: now, LastSeenAt: now, ExpiresAt: now.Add(10 * time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.PeekSession(ctx, tok, now.Add(50*time.Minute), time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	// Still idle since login: a peek is not activity.
+	if _, err := st.TouchSession(ctx, tok, now.Add(61*time.Minute), time.Hour); err != ErrNoSession {
+		t.Fatalf("peek kept the session alive: %v", err)
+	}
+}

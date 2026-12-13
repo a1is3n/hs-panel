@@ -100,6 +100,8 @@ const en = {
 	'nodes.tags': 'Tags',
 	'nodes.online': 'online',
 	'nodes.offline': 'offline',
+	'nodes.onlineNote':
+		'As reported by Headscale. If the device loses its network abruptly, it can still show as online for about 15–20 minutes.',
 	'nodes.expired': 'expired',
 	'nodes.filterAll': 'All',
 	'nodes.filterOnline': 'Online',
@@ -257,7 +259,36 @@ const en = {
 		'Versions saved by the panel. Changes made with the Headscale CLI are stored when the panel next saves.',
 	'error.invalid_policy': 'Headscale rejects this policy.',
 	'error.invalid_policy_text': 'The policy is empty or too large.',
-	'error.policy_changed': 'The policy changed meanwhile. Reload and apply your edit again.'
+	'error.policy_changed': 'The policy changed meanwhile. Reload and apply your edit again.',
+	'nav.events': 'Events',
+	'event.added': 'registered',
+	'event.removed': 'removed',
+	'event.online': 'came online',
+	'event.offline': 'went offline',
+	'event.renamed': 'renamed',
+	'event.endpoints': 'endpoints changed',
+	'event.client_version': 'client updated',
+	'event.os': 'OS changed',
+	'event.fromTo': '{from} → {to}',
+	'events.title': 'Node events',
+	'events.time': 'Time',
+	'events.node': 'Node',
+	'events.user': 'User',
+	'events.what': 'Event',
+	'events.all': 'All events',
+	'events.connections': 'Connections',
+	'events.changes': 'Changes',
+	'events.empty': 'No events yet. Events are recorded while the panel runs.',
+	'events.more': 'Load more',
+	'events.searchHint': 'Node or user…',
+	'events.live': 'live',
+	'events.offline': 'not live',
+	'events.headscaleDown': 'Headscale cannot be reached; the list may be out of date.',
+	'events.retentionNote':
+		'Recorded by the panel every few seconds; a very short connection between two polls may not appear.',
+	'nodes.activity': 'Activity',
+	'nodes.noActivity': 'No events recorded for this node yet.',
+	'nodes.updatedAt': 'updated {t}'
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -363,6 +394,8 @@ const tr: Messages = {
 	'nodes.tags': 'Etiketler',
 	'nodes.online': 'çevrimiçi',
 	'nodes.offline': 'çevrimdışı',
+	'nodes.onlineNote':
+		'Headscale’in bildirdiği durum. Cihaz ağını aniden kaybederse 15–20 dakika kadar çevrimiçi görünmeye devam edebilir.',
 	'nodes.expired': 'süresi dolmuş',
 	'nodes.filterAll': 'Tümü',
 	'nodes.filterOnline': 'Çevrimiçi',
@@ -521,7 +554,36 @@ const tr: Messages = {
 		'Panelin kaydettiği sürümler. Headscale komut satırıyla yapılan değişiklikler, panel bir sonraki kaydı yaptığında saklanır.',
 	'error.invalid_policy': 'Headscale bu politikayı reddediyor.',
 	'error.invalid_policy_text': 'Politika boş ya da çok büyük.',
-	'error.policy_changed': 'Politika bu arada değişti. Yenileyip değişikliğinizi tekrar yapın.'
+	'error.policy_changed': 'Politika bu arada değişti. Yenileyip değişikliğinizi tekrar yapın.',
+	'nav.events': 'Olaylar',
+	'event.added': 'kaydedildi',
+	'event.removed': 'silindi',
+	'event.online': 'çevrimiçi oldu',
+	'event.offline': 'çevrimdışı oldu',
+	'event.renamed': 'adı değişti',
+	'event.endpoints': 'uç noktalar değişti',
+	'event.client_version': 'istemci güncellendi',
+	'event.os': 'işletim sistemi değişti',
+	'event.fromTo': '{from} → {to}',
+	'events.title': 'Düğüm olayları',
+	'events.time': 'Zaman',
+	'events.node': 'Düğüm',
+	'events.user': 'Kullanıcı',
+	'events.what': 'Olay',
+	'events.all': 'Tüm olaylar',
+	'events.connections': 'Bağlantılar',
+	'events.changes': 'Değişiklikler',
+	'events.empty': 'Henüz olay yok. Olaylar panel çalışırken kaydedilir.',
+	'events.more': 'Daha fazla',
+	'events.searchHint': 'Düğüm ya da kullanıcı…',
+	'events.live': 'canlı',
+	'events.offline': 'canlı değil',
+	'events.headscaleDown': 'Headscale’e ulaşılamıyor; liste güncel olmayabilir.',
+	'events.retentionNote':
+		'Panel birkaç saniyede bir kaydeder; iki yoklama arasında kalan çok kısa bir bağlantı görünmeyebilir.',
+	'nodes.activity': 'Etkinlik',
+	'nodes.noActivity': 'Bu düğüm için henüz olay kaydı yok.',
+	'nodes.updatedAt': '{t} güncellendi'
 };
 
 export const locales = { en, tr } satisfies Record<string, Messages>;

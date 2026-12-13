@@ -43,7 +43,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: make dev-up dev-seed
-      - run: make test-integration
+      - run: make test-clients
       - run: make test-e2e
       - if: always()
         run: docker logs hs-panel-dev-headscale

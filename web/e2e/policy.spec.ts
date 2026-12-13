@@ -76,6 +76,10 @@ test('admin: invalid policy is refused, valid one saved, original restored', asy
 	await expect(editor(page)).toHaveValue(original);
 
 	await page.getByRole('link', { name: 'Audit log' }).click();
-	await expect(page.getByRole('cell', { name: 'policy.restore', exact: true }).first()).toBeVisible();
-	await expect(page.getByRole('cell', { name: 'policy.update', exact: true }).first()).toBeVisible();
+	await expect(
+		page.getByRole('cell', { name: 'policy.restore', exact: true }).first()
+	).toBeVisible();
+	await expect(
+		page.getByRole('cell', { name: 'policy.update', exact: true }).first()
+	).toBeVisible();
 });

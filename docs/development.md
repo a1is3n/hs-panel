@@ -29,6 +29,20 @@ online), loads `dev/headscale/policy.hujson` and writes an API key to
 
 `make dev-reset` wipes and reseeds.
 
+### Real clients
+
+`dev/clients.sh up` starts two real Tailscale clients (`client-a`, which
+advertises `10.77.0.0/16`, and `client-b`) in userspace mode, registered to
+user `carol` with a short-lived pre-auth key. They talk only to the dev
+Headscale: they sit on the `clients` Docker network, which is `internal` (no
+route out), the DERP map has a single unreachable local region and client
+logging is off. The dev `server_url` is `http://headscale:8080`, the address
+the clients use; from the host Headscale is `http://127.0.0.1:18080`. `dev/clients.sh down` stops them;
+`dev/clients.sh reset` also removes their state and their nodes.
+
+`dev/spike/stuck_online.py` is the measurement behind
+[stuck-online.md](stuck-online.md).
+
 ## Dev panel users
 
 `dev/panel.yaml` uses the `local` provider with `dev/users.yaml`. The
@@ -51,6 +65,7 @@ will be added for the event-history stage.
 |---|---|
 | `make test` | Go unit tests (race) + `svelte-check` |
 | `make test-integration` | Go tests against the dev Headscale |
+| `make test-clients` | `dev/clients.sh up`, then the integration tests including a real client going offline and online |
 | `cd web && npm run test:unit` | Unit tests of the UI helpers (HuJSON, diff) with `node --test` |
 | `make test-e2e` | Playwright smoke tests (Docker image) against the built panel |
 | `make lint` | gofmt, go vet, staticcheck |

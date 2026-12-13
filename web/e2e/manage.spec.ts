@@ -143,6 +143,11 @@ test('admin approves a route and sees it on the routes page', async ({ page }) =
 test('admin creates, expires and deletes a pre-auth key', async ({ page }) => {
 	await page.goto('/keys');
 	await signIn(page, 'dev-admin', 'admin-dev-password');
+	await expect(page.locator('tbody tr').first()).toBeVisible();
+	// Other keys (e.g. dev/clients.sh's) may exist: find ours as the new row.
+	const before = new Set(
+		await page.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.dataset.testid))
+	);
 
 	await page.getByRole('button', { name: 'New key' }).click();
 	const dialog = page.getByRole('dialog');
@@ -158,15 +163,19 @@ test('admin creates, expires and deletes a pre-auth key', async ({ page }) => {
 	// The secret is never shown again.
 	await expect(page.getByText(secret)).toHaveCount(0);
 
-	const row = page.locator('tbody tr').first();
+	await expect(page.locator('tbody tr')).toHaveCount(before.size + 1);
+	const ids = await page
+		.locator('tbody tr')
+		.evaluateAll((rows) => rows.map((r) => r.dataset.testid));
+	const id = ids.find((i) => !before.has(i))!;
+	const row = page.getByTestId(id);
 	await expect(row).toContainText('carol');
 	await row.getByRole('button', { name: 'Expire' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'yes' }).click();
-	await expect(page.locator('tbody tr').first()).toContainText('expired');
-	const id = await page.locator('tbody tr').first().getAttribute('data-testid');
-	await page.locator('tbody tr').first().getByRole('button', { name: 'Delete' }).click();
+	await expect(row).toContainText('expired');
+	await row.getByRole('button', { name: 'Delete' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'yes' }).click();
-	await expect(page.getByTestId(id!)).toHaveCount(0);
+	await expect(page.getByTestId(id)).toHaveCount(0);
 
 	// The panel's own API key cannot be revoked.
 	const own = page.getByRole('row').filter({ hasText: 'used by this panel' });

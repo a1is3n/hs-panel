@@ -89,8 +89,12 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (uint64, bool) 
 	return id, true
 }
 
-// auditWrite records a change made by the current session.
+// auditWrite records a change made by the current session. A successful
+// change also asks the poller for a fresh snapshot.
 func (s *Server) auditWrite(r *http.Request, action, target string, err error, detail any) {
+	if err == nil && s.Feed != nil {
+		defer s.Feed.Kick()
+	}
 	sess := sessionFrom(r.Context())
 	e := store.AuditEntry{Actor: sess.Username, Role: sess.Role, Action: action, Target: target, Result: store.ResultOK}
 	if err != nil {

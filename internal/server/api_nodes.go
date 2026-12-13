@@ -27,6 +27,13 @@ func (s *Server) extras(r *http.Request) map[uint64]hsdb.NodeExtra {
 }
 
 func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
+	// The poller's snapshot serves every browser without another Headscale call.
+	if s.Feed != nil {
+		if snap, ok := s.Feed.Latest(); ok {
+			writeJSON(w, http.StatusOK, s.nodesFromSnapshot(snap))
+			return
+		}
+	}
 	ctx, cancel := s.hsCall(r)
 	defer cancel()
 	res, err := s.Headscale.API().ListNodes(ctx, &v1.ListNodesRequest{})
@@ -39,8 +46,12 @@ func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
 	for _, n := range res.GetNodes() {
 		out = append(out, s.nodeView(n, extras))
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	writeJSON(w, http.StatusOK, map[string]any{"nodes": out})
+	sortNodes(out)
+	writeJSON(w, http.StatusOK, nodesBody{Nodes: out, At: s.now().UTC()})
+}
+
+func sortNodes(n []NodeView) {
+	sort.Slice(n, func(i, j int) bool { return n[i].ID < n[j].ID })
 }
 
 func (s *Server) getNode(w http.ResponseWriter, r *http.Request) {

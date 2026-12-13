@@ -97,3 +97,10 @@ auth:
     #       password_hash: '$2a$12$...'
     #       groups: [admins]
     users_file: /etc/hs-panel/users.yaml
+
+# Node event history (online/offline, endpoints, client version …).
+events:
+  # One Headscale call per interval, however many browsers are open.
+  poll_interval: 15s
+  # How long events are kept (0 = forever).
+  retention: 2160h
