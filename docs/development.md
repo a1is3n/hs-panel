@@ -51,6 +51,7 @@ will be added for the event-history stage.
 |---|---|
 | `make test` | Go unit tests (race) + `svelte-check` |
 | `make test-integration` | Go tests against the dev Headscale |
+| `cd web && npm run test:unit` | Unit tests of the UI helpers (HuJSON, diff) with `node --test` |
 | `make test-e2e` | Playwright smoke tests (Docker image) against the built panel |
 | `make lint` | gofmt, go vet, staticcheck |
 | `make build` | UI + static Go binary in `bin/` |

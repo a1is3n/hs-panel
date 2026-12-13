@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -42,6 +43,10 @@ type Store interface {
 	DeleteSession(ctx context.Context, token string) error
 	Audit(ctx context.Context, e store.AuditEntry, detail any) error
 	ListAudit(ctx context.Context, q store.AuditQuery) ([]store.AuditEntry, error)
+	AddPolicyVersion(ctx context.Context, v store.PolicyVersion) (int64, error)
+	LatestPolicyHash(ctx context.Context) (string, error)
+	ListPolicyVersions(ctx context.Context, limit int) ([]store.PolicyVersion, error)
+	GetPolicyVersion(ctx context.Context, id int64) (store.PolicyVersion, error)
 }
 
 // AuthConfig configures login and sessions.
@@ -75,6 +80,9 @@ type Server struct {
 	// OwnAPIKeyPrefix identifies the panel's own API key, which cannot be
 	// revoked from the panel.
 	OwnAPIKeyPrefix string
+
+	// policyMu serialises policy saves from this panel.
+	policyMu sync.Mutex
 }
 
 func (s *Server) now() time.Time {
@@ -116,6 +124,9 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/routes", s.listRoutes)
 			r.Get("/users", s.listUsers)
 			r.Get("/preauthkeys", s.listPreAuthKeys)
+			r.Get("/policy", s.getPolicy)
+			r.Get("/policy/versions", s.listPolicyVersions)
+			r.Get("/policy/versions/{id}", s.getPolicyVersion)
 
 			// Write and sensitive reads: admin only.
 			r.Group(func(r chi.Router) {
@@ -137,6 +148,10 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/preauthkeys", s.createPreAuthKey)
 				r.Post("/preauthkeys/{id}/expire", s.expirePreAuthKey)
 				r.Delete("/preauthkeys/{id}", s.deletePreAuthKey)
+
+				r.Post("/policy/check", s.checkPolicy)
+				r.Put("/policy", s.savePolicy)
+				r.Post("/policy/versions/{id}/restore", s.restorePolicy)
 
 				r.Post("/apikeys/{prefix}/expire", s.apiKeyAction("expire"))
 				r.Delete("/apikeys/{prefix}", s.apiKeyAction("delete"))

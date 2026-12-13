@@ -18,7 +18,10 @@ const known = new Set([
 	'own_api_key',
 	'headscale_unavailable',
 	'headscale_auth',
-	'already_exists'
+	'already_exists',
+	'invalid_policy',
+	'invalid_policy_text',
+	'policy_changed'
 ]);
 
 /** Human-readable, translated message for an API error. */

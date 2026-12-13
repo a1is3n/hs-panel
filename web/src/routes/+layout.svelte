@@ -39,6 +39,7 @@
 		{ href: '/users', label: t('nav.users'), show: true },
 		{ href: '/routes', label: t('nav.routes'), show: true },
 		{ href: '/keys', label: t('nav.keys'), show: true },
+		{ href: '/policy', label: t('nav.policy'), show: true },
 		{ href: '/', label: t('nav.health'), show: true },
 		{ href: '/audit', label: t('nav.audit'), show: isAdmin() }
 	]);

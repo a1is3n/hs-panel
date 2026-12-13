@@ -248,3 +248,40 @@ export const apiKeys = {
 };
 
 export const listRoutes = () => api<{ routes: Route[] }>('/routes').then((r) => r.routes);
+
+// ---- policy ----
+
+export interface Policy {
+	policy: string;
+	sha256: string;
+	updated_at: string | null;
+	editable: boolean;
+}
+
+export interface PolicyVersion {
+	id: number;
+	at: string;
+	actor: string;
+	source: 'panel' | 'restore' | 'external';
+	sha256: string;
+	size: number;
+	note: string;
+	policy?: string;
+}
+
+export const policy = {
+	get: () => api<Policy>('/policy'),
+	check: (text: string) => post<{ ok: boolean }>('/policy/check', { policy: text }),
+	save: (text: string, base_sha256: string, note: string) =>
+		put<{ policy?: Policy; unchanged?: boolean; version?: number }>('/policy', {
+			policy: text,
+			base_sha256,
+			note
+		}),
+	versions: () => api<{ versions: PolicyVersion[] }>('/policy/versions').then((r) => r.versions),
+	version: (id: number) => api<PolicyVersion>(`/policy/versions/${id}`),
+	restore: (id: number, base_sha256: string) =>
+		post<{ policy?: Policy; unchanged?: boolean }>(`/policy/versions/${id}/restore`, {
+			base_sha256
+		})
+};

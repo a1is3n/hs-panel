@@ -212,3 +212,55 @@ type bytesResponse struct {
 	code int
 	body []byte
 }
+
+func TestIntegrationPolicy(t *testing.T) {
+	hn, hs := itHarness(t)
+	ctx := context.Background()
+	orig, err := hs.API().GetPolicy(ctx, &v1.GetPolicyRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = hs.API().SetPolicy(context.Background(), &v1.SetPolicyRequest{Policy: orig.GetPolicy()})
+	})
+	sess, csrf := hn.login("admin", "admin-pass")
+	c := policyClient{t, hn, sess, csrf}
+	cur := c.get()
+	if !cur.Editable || cur.Policy != orig.GetPolicy() {
+		t.Fatalf("dev policy not editable/readable: %+v", cur.Editable)
+	}
+
+	// Headscale itself rejects these; nothing is saved.
+	for _, bad := range []string{
+		`{"acls": [{"action": "accept", "src": ["group:does-not-exist"], "dst": ["*:*"]}]}`,
+		`{"acls": [`,
+		`{"acls": [{"action": "accept", "src": ["nobody-here@"], "dst": ["*:*"]}], "tagOwners": {"tag:x": ["group:missing"]}}`,
+	} {
+		if code, body := c.save(bad, cur.SHA256, ""); code != 400 || body["error"] != "invalid_policy" {
+			t.Errorf("invalid policy %q: %d %v", bad, code, body)
+		}
+	}
+	if after, _ := hs.API().GetPolicy(ctx, &v1.GetPolicyRequest{}); after.GetPolicy() != orig.GetPolicy() {
+		t.Fatal("an invalid policy reached Headscale")
+	}
+
+	changed := orig.GetPolicy() + "\n// integration test " + rnd(t) + "\n"
+	if code, body := c.save(changed, cur.SHA256, "it"); code != 200 {
+		t.Fatalf("save: %d %v", code, body)
+	}
+	if now, _ := hs.API().GetPolicy(ctx, &v1.GetPolicyRequest{}); now.GetPolicy() != changed {
+		t.Fatal("saved policy not in Headscale")
+	}
+	vers, _ := hn.st.ListPolicyVersions(ctx, 0)
+	if len(vers) != 2 {
+		t.Fatalf("versions: %+v", vers)
+	}
+	b, _ := json.Marshal(map[string]string{"base_sha256": store.PolicyHash(changed)})
+	w := hn.do(req{method: "POST", path: fmt.Sprintf("/api/v1/policy/versions/%d/restore", vers[1].ID), body: string(b), cookie: sess, csrf: csrf})
+	if w.Code != 200 {
+		t.Fatalf("restore: %d %s", w.Code, w.Body)
+	}
+	if now, _ := hs.API().GetPolicy(ctx, &v1.GetPolicyRequest{}); now.GetPolicy() != orig.GetPolicy() {
+		t.Fatal("restore did not bring back the original policy")
+	}
+}
