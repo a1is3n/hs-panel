@@ -23,13 +23,15 @@ func APIKeyPrefix(key string) string {
 	return rest[:12]
 }
 
-// normalizeAPIKeyPrefix turns the display form Headscale lists
-// ("hskey-api-<12 chars>-***") into the bare 12-character prefix.
+// normalizeAPIKeyPrefix turns the display form Headscale lists into the
+// stored prefix it looks keys up by: "hskey-api-<12 chars>-***" for current
+// keys, "<prefix>***" for legacy keys (7 to 10 characters, may contain "-"
+// and "_"). A bare prefix is returned unchanged.
 func normalizeAPIKeyPrefix(p string) string {
 	if rest, ok := strings.CutPrefix(p, "hskey-api-"); ok && len(rest) >= 12 {
 		return rest[:12]
 	}
-	return p
+	return strings.TrimSuffix(p, "***")
 }
 
 func (s *Server) auditDenied(r *http.Request, action, target string, detail any) {

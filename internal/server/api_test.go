@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	v1 "github.com/juanfont/headscale/gen/go/headscale/v1"
+
 	"github.com/a1is3n/hs-panel/internal/store"
 )
 
@@ -280,6 +282,42 @@ func TestNormalizeAPIKeyPrefix(t *testing.T) {
 	}
 	if got := normalizeAPIKeyPrefix("abcdefghijkl"); got != "abcdefghijkl" {
 		t.Fatalf("bare prefix: %q", got)
+	}
+	// Legacy keys are listed as "<prefix>***", 7 to 10 characters that may
+	// contain "-" and "_".
+	for in, want := range map[string]string{"Ab3-x_9Kq2***": "Ab3-x_9Kq2", "abc-def***": "abc-def", "-abcdef***": "-abcdef"} {
+		if got := normalizeAPIKeyPrefix(in); got != want {
+			t.Fatalf("legacy %q: %q", in, got)
+		}
+	}
+}
+
+func TestLegacyAPIKeyCanBeDeleted(t *testing.T) {
+	hn := newHarness(t)
+	hn.api.apiKeys = append(hn.api.apiKeys, &v1.ApiKey{Id: 3, Prefix: "Ab3-x_9Kq2***"})
+	sess, csrf := hn.login("admin", "admin-pass")
+	keys := decode[struct{ Keys []APIKeyView }](t, hn.do(req{path: "/api/v1/apikeys", cookie: sess}).Body.Bytes())
+	var legacy string
+	for _, k := range keys.Keys {
+		if k.ID == 3 {
+			legacy = k.Prefix
+		}
+	}
+	if legacy != "Ab3-x_9Kq2" {
+		t.Fatalf("listed prefix: %q", legacy)
+	}
+	for _, a := range []struct{ method, path, call string }{
+		{"POST", "/api/v1/apikeys/" + legacy + "/expire", "ExpireApiKey:Ab3-x_9Kq2"},
+		{"DELETE", "/api/v1/apikeys/" + legacy, "DeleteApiKey:Ab3-x_9Kq2"},
+		// The display form in the URL works too.
+		{"DELETE", "/api/v1/apikeys/Ab3-x_9Kq2%2A%2A%2A", "DeleteApiKey:Ab3-x_9Kq2"},
+	} {
+		if w := hn.do(req{method: a.method, path: a.path, cookie: sess, csrf: csrf}); w.Code != http.StatusNoContent {
+			t.Fatalf("%s %s: %d %s", a.method, a.path, w.Code, w.Body)
+		}
+		if got := hn.api.calls[len(hn.api.calls)-1]; got != a.call {
+			t.Fatalf("%s %s: headscale got %q", a.method, a.path, got)
+		}
 	}
 }
 
