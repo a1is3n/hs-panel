@@ -21,7 +21,11 @@ const known = new Set([
 	'already_exists',
 	'invalid_policy',
 	'invalid_policy_text',
-	'policy_changed'
+	'policy_changed',
+	'ping_unavailable',
+	'ping_busy',
+	'ping_failed',
+	'ping_unrecognised'
 ]);
 
 /** Human-readable, translated message for an API error. */

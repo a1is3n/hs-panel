@@ -22,7 +22,9 @@ and duplicate nodes, and client version tracking. Authentication is pluggable
 ## Design rules
 
 - **Writes only via gRPC.** The panel never writes to Headscale's database; it is
-  opened with `mode=ro` and `query_only`, enforced by tests.
+  opened with `mode=ro` and `query_only`, enforced by tests. The only non-gRPC
+  call is the optional node ping through Headscale's debug listener, which
+  changes nothing.
 - **No secrets in config files or logs.** The API key is read from a file or an
   environment variable and masked in all output.
 - **Nothing environment-specific in code.** Domains, subnets, group names and

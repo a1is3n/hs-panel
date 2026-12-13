@@ -6,6 +6,7 @@ headscale:
   grpc_insecure: true
   url: http://127.0.0.1:18080
   public_url: http://127.0.0.1:18080
+  debug_url: http://127.0.0.1:19091   # debug-proxy, see dev/docker-compose.yml
   db_path: dev/data/db.sqlite
   api_key_file: dev/.secrets/api_key
   timeout: 5s

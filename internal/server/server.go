@@ -86,6 +86,10 @@ type Server struct {
 	// Feed is the poller; nil disables the event stream and node list cache.
 	Feed NodeFeed
 
+	// Pinger pings nodes through Headscale's debug listener; nil disables it.
+	Pinger NodePinger
+	pings  pingLimiter
+
 	// policyMu serialises policy saves from this panel.
 	policyMu sync.Mutex
 }
@@ -129,6 +133,7 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/routes", s.listRoutes)
 			r.Get("/users", s.listUsers)
 			r.Get("/preauthkeys", s.listPreAuthKeys)
+			r.Post("/nodes/{id}/ping", s.pingNode)
 			r.Get("/events", s.listEvents)
 			r.Get("/events/stream", s.stream)
 			r.Get("/policy", s.getPolicy)

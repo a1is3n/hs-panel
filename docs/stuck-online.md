@@ -83,9 +83,8 @@ cut-off node ended about a minute later (see "Mechanism").
 
 This is a reliable liveness test. It is **not** part of Headscale's gRPC API
 (no ping RPC exists in 0.29.8): it is an HTML debug page, reachable only from
-the Headscale host itself, and may change between versions. The panel does not
-use it; whether to (for example a "check now" button for one node) is an open
-decision.
+loopback and Tailscale addresses, and may change between versions. The panel
+offers it as an optional "Check now" button (below).
 
 ## What the panel does
 
@@ -96,6 +95,29 @@ decision.
   for a hung client).
 - Does **not** guess "suspect online" per node: no passive signal separates a
   cut-off node from a healthy one.
+- When `headscale.debug_url` is set, the page of an online node has a
+  **Check now** button (any role). It calls `POST /api/v1/nodes/{id}/ping`,
+  which asks Headscale's debug listener to ping the node and reads the result
+  from the page: *answered in N ms*, *did not answer within 30 s* (most likely
+  not connected) or *no open session*. One check per node and four in total
+  can run at a time; every check is recorded in the audit log (`node.ping`).
+  If a Headscale upgrade changes the page, the panel reports
+  `ping_unrecognised` instead of guessing.
+
+### Giving the panel access to the debug listener
+
+Headscale serves its debug pages only to requests from loopback or Tailscale
+addresses, and those pages also expose its configuration, policy and state.
+So:
+
+- never publish the debug listener (`metrics_listen_addr`) to a network;
+- let the panel reach it over loopback, for example by running the panel in
+  Headscale's network namespace (Docker: `network_mode: service:headscale`) or
+  on the same host when Headscale runs without a container network;
+- through a Docker port mapping the request arrives from the bridge gateway and
+  is refused (`HTTP 403`). The dev environment uses a small forwarder in
+  Headscale's namespace for this (`debug-proxy` in `dev/docker-compose.yml`);
+  if you do the same, bind its port to loopback only.
 
 ## Server-side mitigation (outside the panel)
 

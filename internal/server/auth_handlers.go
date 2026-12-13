@@ -28,6 +28,13 @@ type SessionInfo struct {
 	User      UserInfo  `json:"user"`
 	CSRFToken string    `json:"csrf_token"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Features  Features  `json:"features"`
+}
+
+// Features lists optional capabilities the UI may offer.
+type Features struct {
+	// Ping: nodes can be pinged through Headscale's debug listener.
+	Ping bool `json:"ping"`
 }
 
 type loginRequest struct {
@@ -153,11 +160,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	e.Result = store.ResultOK
 	s.audit(r, e, nil)
 	s.log().Info("login", "user", id.Username, "role", role, "ip", ip)
-	writeJSON(w, http.StatusOK, sessionInfo(&sess))
+	writeJSON(w, http.StatusOK, s.sessionInfo(&sess))
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, sessionInfo(sessionFrom(r.Context())))
+	writeJSON(w, http.StatusOK, s.sessionInfo(sessionFrom(r.Context())))
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -194,11 +201,12 @@ func (s *Server) clearCookie(w http.ResponseWriter) {
 	})
 }
 
-func sessionInfo(s *store.Session) SessionInfo {
+func (s *Server) sessionInfo(sess *store.Session) SessionInfo {
 	return SessionInfo{
-		User:      UserInfo{Username: s.Username, DisplayName: s.DisplayName, Role: auth.Role(s.Role)},
-		CSRFToken: s.CSRFToken,
-		ExpiresAt: s.ExpiresAt.UTC(),
+		User:      UserInfo{Username: sess.Username, DisplayName: sess.DisplayName, Role: auth.Role(sess.Role)},
+		CSRFToken: sess.CSRFToken,
+		ExpiresAt: sess.ExpiresAt.UTC(),
+		Features:  Features{Ping: s.Pinger != nil},
 	}
 }
 

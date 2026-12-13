@@ -39,9 +39,10 @@ test-web: web-deps
 test-integration:
 	HS_PANEL_IT_GRPC_ADDR=127.0.0.1:15443 \
 	HS_PANEL_IT_HTTP_URL=http://127.0.0.1:18080 \
+	HS_PANEL_IT_DEBUG_URL=http://127.0.0.1:19091 \
 	HS_PANEL_IT_API_KEY_FILE=$(abspath $(DEV_DIR))/.secrets/api_key \
 	HS_PANEL_IT_DB=$(abspath $(DEV_DIR))/data/db.sqlite \
-	$(GO) test -tags integration -count=1 ./internal/headscale/... ./internal/server/... ./internal/poller/...
+	$(GO) test -tags integration -count=1 -p 1 ./internal/headscale/... ./internal/server/... ./internal/poller/...
 
 ## test-clients: real Tailscale clients go offline and online (starts dev/clients.sh)
 test-clients:

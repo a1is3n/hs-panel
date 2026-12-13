@@ -63,3 +63,51 @@ func TestIntegrationListNodesAndUsers(t *testing.T) {
 		t.Fatal("no users; run dev/seed.sh")
 	}
 }
+
+// TestIntegrationPing reads the real debug ping page (HS_PANEL_IT_DEBUG_URL,
+// the dev debug-proxy). With HS_PANEL_IT_CLIENTS=1 it also pings a real client.
+func TestIntegrationPing(t *testing.T) {
+	debugURL := os.Getenv("HS_PANEL_IT_DEBUG_URL")
+	if debugURL == "" {
+		t.Skip("HS_PANEL_IT_DEBUG_URL not set")
+	}
+	c := itClient(t)
+	p, err := NewPinger(debugURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	nodes, err := c.ListNodes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var offline, client uint64
+	for _, n := range nodes {
+		switch {
+		case n.GetGivenName() == "client-a" && n.GetOnline():
+			client = n.GetId()
+		case !n.GetOnline() && offline == 0:
+			offline = n.GetId()
+		}
+	}
+	if offline == 0 {
+		t.Fatal("no offline node in the dev data")
+	}
+	if r, err := p.Ping(ctx, offline); err != nil || r.Status != PingNotConnected {
+		t.Fatalf("offline node %d: %+v %v", offline, r, err)
+	}
+	if _, err := p.Ping(ctx, 999999); !IsPingNotFound(err) {
+		t.Fatalf("unknown node: %v", err)
+	}
+	if os.Getenv("HS_PANEL_IT_CLIENTS") != "1" {
+		return
+	}
+	if client == 0 {
+		t.Fatal("client-a is not online: run dev/clients.sh up")
+	}
+	r, err := p.Ping(ctx, client)
+	if err != nil || r.Status != PingOK || r.Latency <= 0 {
+		t.Fatalf("client-a: %+v %v", r, err)
+	}
+	t.Logf("client-a answered in %s", r.Latency)
+}

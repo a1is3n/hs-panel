@@ -5,11 +5,12 @@
 	import { errorText } from '#lib/errors.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
-	import { isAdmin } from '#lib/session.svelte.ts';
+	import { canPing, isAdmin } from '#lib/session.svelte.ts';
 	import Badge from '#lib/components/Badge.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import NodeActivity from '#lib/components/NodeActivity.svelte';
+	import PingCheck from '#lib/components/PingCheck.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { untrack } from 'svelte';
 
@@ -132,6 +133,7 @@
 			{:else}<Badge>{t('nodes.offline')}</Badge>{/if}
 			{#if node.expired}<Badge tone="red">{t('nodes.expired')}</Badge>{/if}
 		</div>
+		{#if node.online && canPing()}<PingCheck nodeId={id} />{/if}
 		<dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
 			<dt class="text-slate-500">{t('nodes.user')}</dt>
 			<dd>{node.user.name || '—'}</dd>

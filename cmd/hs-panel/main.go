@@ -176,6 +176,13 @@ func serve(ctx context.Context, cfg *config.Config, hs *headscale.Client) error 
 		PublicURL:        cfg.Headscale.PublicURL,
 		OwnAPIKeyPrefix:  server.APIKeyPrefix(cfg.Headscale.APIKey),
 	}
+	if cfg.Headscale.DebugURL != "" {
+		pinger, err := headscale.NewPinger(cfg.Headscale.DebugURL)
+		if err != nil {
+			return err
+		}
+		s.Pinger = pinger
+	}
 	if s.OwnAPIKeyPrefix == "" {
 		log.Warn("API key format not recognised; revoking API keys from the panel is disabled")
 	}

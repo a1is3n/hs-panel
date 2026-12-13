@@ -95,6 +95,12 @@ func (s *Server) auditWrite(r *http.Request, action, target string, err error, d
 	if err == nil && s.Feed != nil {
 		defer s.Feed.Kick()
 	}
+	s.auditAction(r, action, target, err, detail)
+}
+
+// auditAction records an action of the current session that changes nothing
+// in Headscale.
+func (s *Server) auditAction(r *http.Request, action, target string, err error, detail any) {
 	sess := sessionFrom(r.Context())
 	e := store.AuditEntry{Actor: sess.Username, Role: sess.Role, Action: action, Target: target, Result: store.ResultOK}
 	if err != nil {
