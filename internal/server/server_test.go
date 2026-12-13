@@ -21,17 +21,6 @@ import (
 	"github.com/a1is3n/hs-panel/internal/store"
 )
 
-type fakeHS struct{ h headscale.Health }
-
-func (f fakeHS) Health(context.Context) headscale.Health { return f.h }
-
-type fakeDB struct {
-	n   int
-	err error
-}
-
-func (f fakeDB) NodeCount(context.Context) (int, error) { return f.n, f.err }
-
 // fakeProvider knows fixed users; "outage" simulates an unreachable directory.
 type fakeProvider struct {
 	mu    sync.Mutex
@@ -72,6 +61,7 @@ type harness struct {
 	srv  *Server
 	h    http.Handler
 	prov *fakeProvider
+	api  *fakeAPI
 	st   *store.Store
 	logs *bytes.Buffer
 	now  time.Time
@@ -84,10 +74,10 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	hn := &harness{t: t, prov: &fakeProvider{}, st: st, logs: &bytes.Buffer{}, now: time.Unix(1_800_000_000, 0)}
+	hn := &harness{t: t, prov: &fakeProvider{}, api: newFakeAPI(), st: st, logs: &bytes.Buffer{}, now: time.Unix(1_800_000_000, 0)}
 	hn.srv = &Server{
 		Version:   "test",
-		Headscale: fakeHS{headscale.Health{GRPCOK: true, DatabaseOK: true, Version: "v0.29.8"}},
+		Headscale: fakeHS{h: headscale.Health{GRPCOK: true, DatabaseOK: true, Version: "v0.29.8"}, api: hn.api},
 		DB:        fakeDB{n: 5},
 		Log:       slog.New(slog.NewTextHandler(hn.logs, nil)),
 		Store:     st,
@@ -96,8 +86,10 @@ func newHarness(t *testing.T) *harness {
 			Limiter: auth.NewLimiter(3, 15*time.Minute).WithClock(func() time.Time { return hn.now }), IdleTimeout: time.Hour, MaxLifetime: 8 * time.Hour,
 			CookieName: "sess", CookieSecure: true,
 		},
-		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
-		Now:            func() time.Time { return hn.now },
+		TrustedProxies:  []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
+		Now:             func() time.Time { return hn.now },
+		PublicURL:       "https://hs.example.com",
+		OwnAPIKeyPrefix: "ownprefix123", // gitleaks:allow (test fixture)
 	}
 	hn.h = hn.srv.Handler()
 	return hn

@@ -35,6 +35,10 @@
 	}
 
 	const nav = $derived([
+		{ href: '/nodes', label: t('nav.nodes'), show: true },
+		{ href: '/users', label: t('nav.users'), show: true },
+		{ href: '/routes', label: t('nav.routes'), show: true },
+		{ href: '/keys', label: t('nav.keys'), show: true },
 		{ href: '/', label: t('nav.health'), show: true },
 		{ href: '/audit', label: t('nav.audit'), show: isAdmin() }
 	]);
@@ -55,7 +59,9 @@
 						href={n.href}
 						class={[
 							'hover:text-slate-900',
-							page.url.pathname === n.href ? 'font-medium text-slate-900' : 'text-slate-500'
+							(n.href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(n.href))
+								? 'font-medium text-slate-900'
+								: 'text-slate-500'
 						]}>{n.label}</a
 					>
 				{/each}
@@ -87,7 +93,7 @@
 			{/if}
 		</div>
 	</header>
-	<main class="mx-auto max-w-5xl p-6">
+	<main class="mx-auto max-w-6xl p-6">
 		{#if onLogin || session.info}
 			{@render children()}
 		{/if}

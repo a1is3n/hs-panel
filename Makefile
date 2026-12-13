@@ -40,7 +40,7 @@ test-integration:
 	HS_PANEL_IT_GRPC_ADDR=127.0.0.1:15443 \
 	HS_PANEL_IT_HTTP_URL=http://127.0.0.1:18080 \
 	HS_PANEL_IT_API_KEY_FILE=$(abspath $(DEV_DIR))/.secrets/api_key \
-	$(GO) test -tags integration -count=1 ./internal/headscale/...
+	$(GO) test -tags integration -count=1 ./internal/headscale/... ./internal/server/...
 
 ## test-e2e: Playwright smoke tests against the built panel + dev Headscale
 test-e2e: build

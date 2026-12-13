@@ -8,9 +8,11 @@ package hsdb
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
+	"time"
 
 	_ "modernc.org/sqlite" // CGO-free SQLite driver
 )
@@ -70,4 +72,74 @@ func (d *DB) NodeCount(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("hsdb: count nodes: %w", err)
 	}
 	return n, nil
+}
+
+// NodeExtra is per-node data the gRPC API does not expose. All of it comes
+// from what the client last reported and may be stale.
+type NodeExtra struct {
+	Hostname      string   `json:"hostname"`
+	OS            string   `json:"os"`
+	OSVersion     string   `json:"os_version"`
+	ClientVersion string   `json:"client_version"` // tailscale IPNVersion
+	DeviceModel   string   `json:"device_model,omitempty"`
+	Endpoints     []string `json:"endpoints"`
+	// UpdatedAt is when Headscale last wrote the node row.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// hostinfo mirrors the fields of tailcfg.Hostinfo the panel uses.
+type hostinfo struct {
+	IPNVersion  string
+	OS          string
+	OSVersion   string
+	Hostname    string
+	DeviceModel string
+}
+
+// NodeExtras returns extra data keyed by node ID. Rows with unparsable JSON
+// still appear, with the fields that could be read.
+func (d *DB) NodeExtras(ctx context.Context) (map[uint64]NodeExtra, error) {
+	rows, err := d.db.QueryContext(ctx, `SELECT id, COALESCE(hostname,''), COALESCE(host_info,''),
+		COALESCE(endpoints,''), COALESCE(CAST(updated_at AS TEXT),'') FROM nodes WHERE deleted_at IS NULL`)
+	if err != nil {
+		return nil, fmt.Errorf("hsdb: node extras: %w", err)
+	}
+	defer rows.Close()
+	out := map[uint64]NodeExtra{}
+	for rows.Next() {
+		var id uint64
+		var hostname, hi, ep, updated string
+		if err := rows.Scan(&id, &hostname, &hi, &ep, &updated); err != nil {
+			return nil, fmt.Errorf("hsdb: node extras: %w", err)
+		}
+		x := NodeExtra{Hostname: hostname, Endpoints: []string{}}
+		var h hostinfo
+		if hi != "" && json.Unmarshal([]byte(hi), &h) == nil {
+			x.OS, x.OSVersion, x.ClientVersion, x.DeviceModel = h.OS, h.OSVersion, h.IPNVersion, h.DeviceModel
+			if h.Hostname != "" {
+				x.Hostname = h.Hostname
+			}
+		}
+		if ep != "" && ep != "null" {
+			_ = json.Unmarshal([]byte(ep), &x.Endpoints)
+		}
+		x.UpdatedAt = parseTime(updated)
+		out[id] = x
+	}
+	return out, rows.Err()
+}
+
+// parseTime reads the timestamp formats SQLite/GORM produce.
+func parseTime(s string) time.Time {
+	for _, layout := range []string{
+		"2006-01-02 15:04:05.999999999-07:00",
+		"2006-01-02 15:04:05.999999999Z07:00",
+		"2006-01-02T15:04:05.999999999Z07:00",
+		"2006-01-02 15:04:05",
+	} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC()
+		}
+	}
+	return time.Time{}
 }

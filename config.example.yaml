@@ -21,6 +21,9 @@ headscale:
   grpc_insecure: false
   # Headscale HTTP URL, used for /health and /version. Optional.
   url: http://headscale:8080
+  # Public URL clients log in to (tailscale --login-server). Optional; when
+  # set, the panel shows ready-made commands for new pre-auth keys.
+  public_url: https://headscale.example.com
   # Headscale's SQLite database. Optional; opened strictly read-only
   # (mode=ro, query_only) for data the gRPC API does not expose.
   # Mount its directory read-only into the container (see docs/architecture.md).

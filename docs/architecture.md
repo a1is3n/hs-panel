@@ -15,10 +15,10 @@ Browser ──HTTPS── reverse proxy ── hs-panel (Go binary + embedded Sv
 | `cmd/hs-panel` | CLI: `serve`, `health`, `nodes`, `auth-check`, `hash-password`, `version` |
 | `internal/config` | YAML config + environment overrides; secrets from file/env only |
 | `internal/headscale` | gRPC client wrapper (bearer API key), `/version` lookup, health |
-| `internal/hsdb` | Read-only access to Headscale's SQLite (`mode=ro`, `query_only`) |
+| `internal/hsdb` | Read-only access to Headscale's SQLite (`mode=ro`, `query_only`): node host info (OS, client version, endpoints) not exposed by gRPC |
 | `internal/auth` | Provider interface, LDAP and local providers, role mapping, login throttling |
 | `internal/store` | The panel's own SQLite (`panel.db`): sessions, audit log; migrations |
-| `internal/server` | HTTP router: JSON API under `/api/v1`, sessions, CSRF, SPA fallback, security headers |
+| `internal/server` | HTTP router: JSON API under `/api/v1` (auth, Headscale management, audit), sessions, CSRF, SPA fallback, security headers |
 | `internal/webui` | `embed.FS` with the built UI (`make web` copies `web/build` here) |
 | `web/` | SvelteKit (adapter-static, Svelte 5, Tailwind, TypeScript, i18n) |
 

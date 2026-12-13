@@ -6,7 +6,10 @@ export class ApiError extends Error {
 	constructor(
 		public status: number,
 		public code: string,
-		public retryAfter?: number
+		public retryAfter?: number,
+		/** Headscale's own explanation, when it rejected a change. */
+		public detail?: string,
+		public body?: Record<string, unknown>
 	) {
 		super(code);
 	}
@@ -40,8 +43,10 @@ export async function api<T>(path: string, o: Options = {}): Promise<T> {
 		return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 	}
 	let code = 'http_' + res.status;
+	let body: Record<string, unknown> | undefined;
 	try {
-		code = ((await res.json()) as { error?: string }).error ?? code;
+		body = (await res.json()) as Record<string, unknown>;
+		if (typeof body.error === 'string') code = body.error;
 	} catch {
 		/* non-JSON error body */
 	}
@@ -51,13 +56,23 @@ export async function api<T>(path: string, o: Options = {}): Promise<T> {
 		await goto('/login?next=' + encodeURIComponent(next));
 	}
 	const ra = Number(res.headers.get('Retry-After'));
-	throw new ApiError(res.status, code, Number.isFinite(ra) && ra > 0 ? ra : undefined);
+	const detail = typeof body?.message === 'string' ? body.message : undefined;
+	throw new ApiError(
+		res.status,
+		code,
+		Number.isFinite(ra) && ra > 0 ? ra : undefined,
+		detail,
+		body
+	);
 }
 
 // ---- auth ----
 
 export const login = (username: string, password: string) =>
-	api<SessionInfo>('/auth/login', { method: 'POST', body: { username, password } });
+	api<SessionInfo>('/auth/login', {
+		method: 'POST',
+		body: { username, password }
+	});
 
 export const logout = () => api<void>('/auth/logout', { method: 'POST' });
 
@@ -104,3 +119,132 @@ export const listAudit = (before?: number, limit = 100) => {
 	if (before) q.set('before', String(before));
 	return api<{ entries: AuditEntry[] }>('/audit?' + q);
 };
+
+// ---- Headscale objects ----
+
+export interface UserRef {
+	id: number;
+	name: string;
+}
+
+export interface NodeExtra {
+	hostname?: string;
+	os?: string;
+	os_version?: string;
+	client_version?: string;
+	device_model?: string;
+	endpoints?: string[];
+	updated_at?: string;
+}
+
+export interface Node {
+	id: number;
+	name: string;
+	user: UserRef;
+	ips: string[];
+	online: boolean;
+	last_seen: string | null;
+	expiry: string | null;
+	expired: boolean;
+	created_at: string | null;
+	register_method: string;
+	tags: string[];
+	approved_routes: string[];
+	available_routes: string[];
+	subnet_routes: string[];
+	extra?: NodeExtra;
+}
+
+export interface User {
+	id: number;
+	name: string;
+	display_name: string;
+	email: string;
+	provider: string;
+	created_at: string | null;
+	node_count: number;
+}
+
+export interface PreAuthKey {
+	id: number;
+	user: UserRef | null;
+	reusable: boolean;
+	ephemeral: boolean;
+	used: boolean;
+	expiration: string | null;
+	expired: boolean;
+	created_at: string | null;
+	tags: string[];
+}
+
+export interface CreatedPreAuthKey {
+	key: PreAuthKey;
+	secret: string;
+	commands?: Record<string, string>;
+}
+
+export interface ApiKey {
+	id: number;
+	prefix: string;
+	expiration: string | null;
+	expired: boolean;
+	created_at: string | null;
+	last_seen: string | null;
+	current: boolean;
+}
+
+export interface Route {
+	node_id: number;
+	node_name: string;
+	user: UserRef;
+	online: boolean;
+	prefix: string;
+	exit_node: boolean;
+	advertised: boolean;
+	approved: boolean;
+	serving: boolean;
+}
+
+const post = <T>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body });
+const put = <T>(path: string, body: unknown) => api<T>(path, { method: 'PUT', body });
+const del = (path: string) => api<void>(path, { method: 'DELETE' });
+
+export const nodes = {
+	list: () => api<{ nodes: Node[] }>('/nodes').then((r) => r.nodes),
+	get: (id: number) => api<Node>(`/nodes/${id}`),
+	rename: (id: number, name: string) => post<Node>(`/nodes/${id}/rename`, { name }),
+	expire: (id: number) => post<Node>(`/nodes/${id}/expire`),
+	remove: (id: number) => del(`/nodes/${id}`),
+	setTags: (id: number, tags: string[]) => put<Node>(`/nodes/${id}/tags`, { tags }),
+	setRoutes: (id: number, routes: string[]) => put<Node>(`/nodes/${id}/routes`, { routes }),
+	register: (user: string, auth_id: string) => post<Node>('/nodes/register', { user, auth_id })
+};
+
+export const users = {
+	list: () => api<{ users: User[] }>('/users').then((r) => r.users),
+	create: (name: string, display_name: string, email: string) =>
+		post<User>('/users', { name, display_name, email }),
+	rename: (id: number, name: string) => post<User>(`/users/${id}/rename`, { name }),
+	remove: (id: number) => del(`/users/${id}`)
+};
+
+export const preAuthKeys = {
+	list: () => api<{ keys: PreAuthKey[] }>('/preauthkeys').then((r) => r.keys),
+	create: (o: {
+		user_id: number;
+		reusable: boolean;
+		ephemeral: boolean;
+		expires_in: string;
+		tags: string[];
+	}) => post<CreatedPreAuthKey>('/preauthkeys', o),
+	expire: (id: number) => post<void>(`/preauthkeys/${id}/expire`),
+	remove: (id: number) => del(`/preauthkeys/${id}`)
+};
+
+export const apiKeys = {
+	list: () => api<{ keys: ApiKey[] }>('/apikeys').then((r) => r.keys),
+	expire: (prefix: string) => post<void>(`/apikeys/${encodeURIComponent(prefix)}/expire`),
+	remove: (prefix: string) => del(`/apikeys/${encodeURIComponent(prefix)}`)
+};
+
+export const listRoutes = () => api<{ routes: Route[] }>('/routes').then((r) => r.routes);
