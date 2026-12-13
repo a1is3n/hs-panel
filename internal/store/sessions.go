@@ -62,6 +62,16 @@ func (st *Store) CreateSession(ctx context.Context, token string, s Session) err
 // TouchSession returns the session for token if it is neither expired nor
 // idle for longer than idle, and records activity. Ended sessions are deleted.
 func (st *Store) TouchSession(ctx context.Context, token string, now time.Time, idle time.Duration) (*Session, error) {
+	return st.session(ctx, token, now, idle, true)
+}
+
+// PeekSession is TouchSession without recording activity: long-lived
+// connections (event streams) must not keep an idle session alive.
+func (st *Store) PeekSession(ctx context.Context, token string, now time.Time, idle time.Duration) (*Session, error) {
+	return st.session(ctx, token, now, idle, false)
+}
+
+func (st *Store) session(ctx context.Context, token string, now time.Time, idle time.Duration, touch bool) (*Session, error) {
 	id := HashToken(token)
 	var s Session
 	var created, seen, expires int64
@@ -82,7 +92,7 @@ func (st *Store) TouchSession(ctx context.Context, token string, now time.Time, 
 		return nil, ErrNoSession
 	}
 	// Write at most once a minute per session to keep the database quiet.
-	if now.Sub(s.LastSeenAt) >= time.Minute {
+	if touch && now.Sub(s.LastSeenAt) >= time.Minute {
 		if _, err := st.db.ExecContext(ctx, `UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?`, now.Unix(), id); err != nil {
 			return nil, fmt.Errorf("store: touch session: %w", err)
 		}

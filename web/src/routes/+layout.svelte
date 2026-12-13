@@ -6,6 +6,7 @@
 	import { i18n, setLocale, t, availableLocales } from '#lib/i18n/index.svelte.ts';
 	import { session, setSession, isAdmin } from '#lib/session.svelte.ts';
 	import { me, logout } from '#lib/api.ts';
+	import { startLive, stopLive } from '#lib/live.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -25,6 +26,12 @@
 			});
 	});
 
+	// One event stream per tab while signed in.
+	$effect(() => {
+		if (session.info) startLive();
+		else stopLive();
+	});
+
 	async function signOut() {
 		try {
 			await logout();
@@ -36,6 +43,7 @@
 
 	const nav = $derived([
 		{ href: '/nodes', label: t('nav.nodes'), show: true },
+		{ href: '/events', label: t('nav.events'), show: true },
 		{ href: '/users', label: t('nav.users'), show: true },
 		{ href: '/routes', label: t('nav.routes'), show: true },
 		{ href: '/keys', label: t('nav.keys'), show: true },

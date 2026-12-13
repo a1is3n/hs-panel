@@ -1,0 +1,14 @@
+# Development DERP map: one unreachable region, so Headscale starts and the
+# test clients never contact public DERP relays.
+regions:
+  900:
+    regionid: 900
+    regioncode: dev
+    regionname: Development (unreachable)
+    nodes:
+      - name: 900a
+        regionid: 900
+        hostname: derp.invalid
+        ipv4: 127.0.0.1
+        stunport: -1
+        derpport: 1

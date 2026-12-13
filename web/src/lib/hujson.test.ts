@@ -15,7 +15,10 @@ test('parses comments and trailing commas', () => {
 });
 
 test('keeps comment-like text inside strings', () => {
-	assert.deepEqual(parse('{"u": "http://x/*y*/", "e": "a\\"//b",}'), { u: 'http://x/*y*/', e: 'a"//b' });
+	assert.deepEqual(parse('{"u": "http://x/*y*/", "e": "a\\"//b",}'), {
+		u: 'http://x/*y*/',
+		e: 'a"//b'
+	});
 	assert.equal(standardize('{"a": ",]"}'), '{"a": ",]"}');
 });
 
@@ -33,6 +36,16 @@ test('tokenizer round-trips and marks keys', () => {
 	);
 	assert.ok(toks.some((t) => t.kind === 'comment' && t.text === '// c'));
 	// Unterminated input never hangs or throws.
-	assert.equal(tokenize('"abc').map((t) => t.text).join(''), '"abc');
-	assert.equal(tokenize('/* x').map((t) => t.text).join(''), '/* x');
+	assert.equal(
+		tokenize('"abc')
+			.map((t) => t.text)
+			.join(''),
+		'"abc'
+	);
+	assert.equal(
+		tokenize('/* x')
+			.map((t) => t.text)
+			.join(''),
+		'/* x'
+	);
 });

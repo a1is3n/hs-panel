@@ -12,7 +12,9 @@
 #
 # https://myheadscale.example.com:443
 #
-server_url: http://127.0.0.1:18080
+# Dev: the address the client containers use (dev/clients.sh). Headscale also
+# builds ping callbacks from it. From the host use http://127.0.0.1:18080.
+server_url: http://headscale:8080
 
 # Address to listen to / bind to on the server
 #
@@ -129,8 +131,9 @@ derp:
     ipv6: 2001:db8::1
 
   # List of externally available DERP maps encoded in JSON
-  urls:
-    - https://controlplane.tailscale.com/derpmap/default
+  # Development: no public DERP map. Test clients only need the control
+  # connection and must not reach out to public relays (see derp.yaml).
+  urls: []
 
   # Locally available DERP map files encoded in YAML
   #
@@ -140,7 +143,8 @@ derp:
   #
   # paths:
   #   - /etc/headscale/derp-example.yaml
-  paths: []
+  paths:
+    - /etc/headscale/derp.yaml
 
   # If enabled, a worker will be set up to periodically
   # refresh the given sources and update the derpmap

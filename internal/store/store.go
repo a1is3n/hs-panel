@@ -60,6 +60,24 @@ var migrations = []string{
 		policy  TEXT NOT NULL,
 		note    TEXT NOT NULL DEFAULT ''
 	);`,
+	// 3: node events (poller)
+	`CREATE TABLE node_events (
+		id        INTEGER PRIMARY KEY AUTOINCREMENT,
+		at        INTEGER NOT NULL,              -- unix milliseconds
+		node_id   INTEGER NOT NULL,
+		node_name TEXT NOT NULL,
+		user      TEXT NOT NULL,
+		type      TEXT NOT NULL,                 -- e.g. online, offline, endpoints
+		old       TEXT NOT NULL DEFAULT '',
+		new       TEXT NOT NULL DEFAULT ''
+	);
+	CREATE INDEX node_events_node ON node_events(node_id, id);
+	CREATE INDEX node_events_at ON node_events(at);
+	CREATE TABLE node_state (
+		node_id    INTEGER PRIMARY KEY,
+		state      TEXT NOT NULL,                -- JSON, last seen by the poller
+		updated_at INTEGER NOT NULL
+	);`,
 }
 
 // Open opens (creating if needed) panel.db in dir and applies migrations.

@@ -258,6 +258,12 @@ func (f *fakeAPI) SetPolicy(_ context.Context, in *v1.SetPolicyRequest, _ ...grp
 	return &v1.SetPolicyResponse{Policy: f.policy, UpdatedAt: f.policyAt}, nil
 }
 
+func (f *fakeAPI) setOnline(id uint64, on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.nodes[id].Online = on
+}
+
 // setExternal changes the policy as the Headscale CLI would.
 func (f *fakeAPI) setExternal(p string) {
 	f.mu.Lock()

@@ -9,8 +9,52 @@ services:
     restart: unless-stopped
     volumes:
       - ./headscale/config.yaml:/etc/headscale/config.yaml:ro
+      - ./headscale/derp.yaml:/etc/headscale/derp.yaml:ro
       - ./data:/var/lib/headscale
     ports:
       - "127.0.0.1:18080:8080"   # HTTP (tailscale clients, /health, /version)
       - "127.0.0.1:15443:50443"  # gRPC (insecure, localhost only)
       - "127.0.0.1:19090:9090"   # metrics/debug
+    networks: [default, clients]
+
+  # Real Tailscale clients for the event/online tests (profile "clients",
+  # started by dev/clients.sh). Userspace networking: no TUN device, no
+  # NET_ADMIN, nothing changes on the host. No logs are sent to Tailscale, and
+  # the "clients" network has no route out, so a client cannot reach anything
+  # but the dev Headscale (tailscaled otherwise falls back to Tailscale's
+  # public DNS servers when name resolution fails).
+  client-a:
+    image: tailscale/tailscale:v1.104.7
+    profiles: [clients]
+    container_name: hs-panel-dev-client-a
+    hostname: client-a
+    environment: &client-env
+      TS_USERSPACE: "true"
+      TS_AUTHKEY: ${HS_DEV_CLIENT_KEY:-}
+      TS_AUTH_ONCE: "true"  # restart with the saved identity, do not re-register
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_TAILSCALED_EXTRA_ARGS: --no-logs-no-support
+      TS_EXTRA_ARGS: --login-server=http://headscale:8080
+      TS_ROUTES: 10.77.0.0/16
+    networks: [clients]
+    volumes:
+      - client-a:/var/lib/tailscale
+  client-b:
+    image: tailscale/tailscale:v1.104.7
+    profiles: [clients]
+    container_name: hs-panel-dev-client-b
+    hostname: client-b
+    environment:
+      <<: *client-env
+      TS_ROUTES: ""
+    networks: [clients]
+    volumes:
+      - client-b:/var/lib/tailscale
+
+networks:
+  clients:
+    internal: true
+
+volumes:
+  client-a:
+  client-b:

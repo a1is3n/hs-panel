@@ -8,7 +8,7 @@ DEV_DIR   ?= dev
 UI_DIST   := internal/webui/dist
 GITLEAKS  := ghcr.io/gitleaks/gitleaks:v8.30.1
 
-.PHONY: all build web web-deps test test-go test-web test-integration test-e2e lint fmt secrets-scan \
+.PHONY: all build web web-deps test test-go test-web test-integration test-clients test-e2e lint fmt secrets-scan \
         dev-up dev-down dev-seed dev-reset dev-run clean
 
 all: lint test build
@@ -40,7 +40,13 @@ test-integration:
 	HS_PANEL_IT_GRPC_ADDR=127.0.0.1:15443 \
 	HS_PANEL_IT_HTTP_URL=http://127.0.0.1:18080 \
 	HS_PANEL_IT_API_KEY_FILE=$(abspath $(DEV_DIR))/.secrets/api_key \
-	$(GO) test -tags integration -count=1 ./internal/headscale/... ./internal/server/...
+	HS_PANEL_IT_DB=$(abspath $(DEV_DIR))/data/db.sqlite \
+	$(GO) test -tags integration -count=1 ./internal/headscale/... ./internal/server/... ./internal/poller/...
+
+## test-clients: real Tailscale clients go offline and online (starts dev/clients.sh)
+test-clients:
+	$(DEV_DIR)/clients.sh up
+	HS_PANEL_IT_CLIENTS=1 $(MAKE) test-integration
 
 ## test-e2e: Playwright smoke tests against the built panel + dev Headscale
 test-e2e: build

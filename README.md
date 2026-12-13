@@ -2,7 +2,7 @@
 
 A lightweight, fast web panel for [Headscale](https://github.com/juanfont/headscale).
 
-> **Status:** early development (stage 3: login, roles, audit log; node, user, key and route management; policy editor). Not ready for production use.
+> **Status:** early development (stage 4: login, roles, audit log; node, user, key and route management; policy editor; node event history with live updates). Not ready for production use.
 
 hs-panel is a single Go binary with an embedded SvelteKit UI. It talks to
 Headscale over its gRPC API for everything that changes state, and can
@@ -11,10 +11,11 @@ API does not expose (endpoints, client versions).
 
 Available: sign-in with roles (viewer/administrator), node, user, pre-auth key,
 API key and route management, an access policy editor (validated by Headscale
-before saving, with diff, history and restore), and an audit log of every change.
+before saving, with diff, history and restore), an audit log of every change, and
+a node event history (online/offline, endpoint and client version changes) with
+live updates in the browser.
 
-Planned features: connection event history, a
-location view derived from configurable subnet maps, a cleanup report for stale
+Planned features: a location view derived from configurable subnet maps, a cleanup report for stale
 and duplicate nodes, and client version tracking. Authentication is pluggable
 (LDAP first; local users and OIDC later). The UI is translated (English, Turkish).
 
@@ -66,6 +67,8 @@ hs-panel [-config FILE] serve | health | nodes | auth-check USER | hash-password
 - [Architecture](docs/architecture.md)
 - [Authentication and sessions](docs/authentication.md)
 - [Managing Headscale: API, safeguards, audit](docs/operations.md)
+- [Node events and live updates](docs/events.md)
+- [Why a node can look online after it is gone](docs/stuck-online.md)
 - [Development](docs/development.md)
 
 ## License

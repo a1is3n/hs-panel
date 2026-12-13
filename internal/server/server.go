@@ -47,6 +47,8 @@ type Store interface {
 	LatestPolicyHash(ctx context.Context) (string, error)
 	ListPolicyVersions(ctx context.Context, limit int) ([]store.PolicyVersion, error)
 	GetPolicyVersion(ctx context.Context, id int64) (store.PolicyVersion, error)
+	ListNodeEvents(ctx context.Context, q store.EventQuery) ([]store.NodeEvent, error)
+	PeekSession(ctx context.Context, token string, now time.Time, idle time.Duration) (*store.Session, error)
 }
 
 // AuthConfig configures login and sessions.
@@ -80,6 +82,9 @@ type Server struct {
 	// OwnAPIKeyPrefix identifies the panel's own API key, which cannot be
 	// revoked from the panel.
 	OwnAPIKeyPrefix string
+
+	// Feed is the poller; nil disables the event stream and node list cache.
+	Feed NodeFeed
 
 	// policyMu serialises policy saves from this panel.
 	policyMu sync.Mutex
@@ -124,6 +129,8 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/routes", s.listRoutes)
 			r.Get("/users", s.listUsers)
 			r.Get("/preauthkeys", s.listPreAuthKeys)
+			r.Get("/events", s.listEvents)
+			r.Get("/events/stream", s.stream)
 			r.Get("/policy", s.getPolicy)
 			r.Get("/policy/versions", s.listPolicyVersions)
 			r.Get("/policy/versions/{id}", s.getPolicyVersion)

@@ -18,3 +18,6 @@ auth:
     viewer: [panel-viewers]
   session:
     cookie_secure: false   # plain HTTP on localhost only
+
+events:
+  poll_interval: 5s

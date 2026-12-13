@@ -7,6 +7,8 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Time from '#lib/components/Time.svelte';
+	import LiveStatus from '#lib/components/LiveStatus.svelte';
+	import { live } from '#lib/live.svelte.ts';
 
 	type Filter = 'all' | 'online' | 'offline' | 'expired';
 	type SortKey = 'name' | 'user' | 'last_seen';
@@ -32,6 +34,14 @@
 	}
 	$effect(() => {
 		load();
+	});
+	// The shared event stream replaces the list after every poll.
+	$effect(() => {
+		if (live.nodes) {
+			list = live.nodes;
+			loading = false;
+			error = '';
+		}
 	});
 
 	const shown = $derived.by(() => {
@@ -107,6 +117,7 @@
 	<div class="mb-4 flex flex-wrap items-center gap-3">
 		<h1 class="text-lg font-semibold">{t('nodes.title')}</h1>
 		<span class="text-sm text-slate-500">{tf('nodes.count', { n: shown.length })}</span>
+		<LiveStatus />
 		<div class="ml-auto flex gap-2">
 			{#if isAdmin()}
 				<button class="btn-primary" onclick={openRegister}>{t('nodes.register')}</button>

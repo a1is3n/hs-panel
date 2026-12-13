@@ -9,6 +9,9 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Time from '#lib/components/Time.svelte';
+	import NodeActivity from '#lib/components/NodeActivity.svelte';
+	import { live } from '#lib/live.svelte.ts';
+	import { untrack } from 'svelte';
 
 	const id = $derived(Number(page.params.id));
 
@@ -27,6 +30,17 @@
 	}
 	$effect(() => {
 		load();
+	});
+	// Keep the online state current from the shared stream; the forms stay as they are.
+	$effect(() => {
+		const ln = live.nodes?.find((n) => n.id === id);
+		if (!ln) return;
+		untrack(() => {
+			if (node && node.id === ln.id) {
+				node.online = ln.online;
+				node.last_seen = ln.last_seen;
+			}
+		});
 	});
 
 	// Editable copies.
@@ -113,7 +127,9 @@
 	<section class="card mb-4">
 		<div class="mb-4 flex flex-wrap items-center gap-2">
 			<h1 class="text-lg font-semibold">{node.name}</h1>
-			{#if node.online}<Badge tone="green">{t('nodes.online')}</Badge>{:else}<Badge>{t('nodes.offline')}</Badge>{/if}
+			{#if node.online}<Badge tone="green">{t('nodes.online')}</Badge>
+				<p class="mt-1 text-xs text-slate-500" data-testid="online-note">{t('nodes.onlineNote')}</p>
+			{:else}<Badge>{t('nodes.offline')}</Badge>{/if}
 			{#if node.expired}<Badge tone="red">{t('nodes.expired')}</Badge>{/if}
 		</div>
 		<dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
@@ -208,6 +224,8 @@
 			{/if}
 		</div>
 	</section>
+
+	<NodeActivity nodeId={id} />
 
 	{#if isAdmin()}
 		<section class="card flex flex-wrap gap-2">

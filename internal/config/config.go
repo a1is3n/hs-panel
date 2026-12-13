@@ -33,8 +33,19 @@ type Config struct {
 	Headscale Headscale `yaml:"headscale"`
 	// Auth configures login, sessions and roles.
 	Auth Auth `yaml:"auth"`
+	// Events configures the poller and the node event history.
+	Events Events `yaml:"events"`
 
 	trustedPrefixes []netip.Prefix
+}
+
+// Events configures the poller that records node events.
+type Events struct {
+	// PollInterval is how often Headscale's node list is read (one call per
+	// interval, whatever the number of open browsers).
+	PollInterval Duration `yaml:"poll_interval"`
+	// Retention is how long node events are kept; 0 keeps them forever.
+	Retention Duration `yaml:"retention"`
 }
 
 // Headscale describes the Headscale instance the panel talks to.
@@ -164,6 +175,7 @@ func Default() Config {
 			GRPCAddr: "127.0.0.1:50443",
 			Timeout:  Duration(10 * time.Second),
 		},
+		Events: Events{PollInterval: Duration(15 * time.Second), Retention: Duration(90 * 24 * time.Hour)},
 		Auth: Auth{
 			Provider: "ldap",
 			Session: Session{
@@ -258,6 +270,12 @@ func (c *Config) validate() error {
 
 	if c.Listen == "" {
 		add("listen is empty")
+	}
+	if c.Events.PollInterval < Duration(5*time.Second) {
+		add("events.poll_interval must be at least 5s (every poll costs Headscale a bcrypt check)")
+	}
+	if c.Events.Retention < 0 {
+		add("events.retention must not be negative")
 	}
 	if c.DataDir == "" {
 		add("data_dir is empty")

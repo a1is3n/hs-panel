@@ -143,13 +143,17 @@ test('admin approves a route and sees it on the routes page', async ({ page }) =
 test('admin creates, expires and deletes a pre-auth key', async ({ page }) => {
 	await page.goto('/keys');
 	await signIn(page, 'dev-admin', 'admin-dev-password');
-
 	await page.getByRole('button', { name: 'New key' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('User').selectOption('carol');
 	await dialog.getByLabel('Valid for').selectOption('1h');
 	await dialog.getByLabel(/Reusable/).check();
+	// Other keys (e.g. dev/clients.sh's) may exist: take our key's ID from the response.
+	const created = page.waitForResponse(
+		(r) => r.request().method() === 'POST' && r.url().endsWith('/api/v1/preauthkeys') && r.ok()
+	);
 	await dialog.getByRole('button', { name: 'New key' }).click();
+	const id = `preauthkey-${(await (await created).json()).key.id}`;
 
 	const secret = (await dialog.getByTestId('new-key').textContent()) ?? '';
 	expect(secret).toMatch(/^hskey-auth-/);
@@ -158,15 +162,14 @@ test('admin creates, expires and deletes a pre-auth key', async ({ page }) => {
 	// The secret is never shown again.
 	await expect(page.getByText(secret)).toHaveCount(0);
 
-	const row = page.locator('tbody tr').first();
+	const row = page.getByTestId(id);
 	await expect(row).toContainText('carol');
 	await row.getByRole('button', { name: 'Expire' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'yes' }).click();
-	await expect(page.locator('tbody tr').first()).toContainText('expired');
-	const id = await page.locator('tbody tr').first().getAttribute('data-testid');
-	await page.locator('tbody tr').first().getByRole('button', { name: 'Delete' }).click();
+	await expect(row).toContainText('expired');
+	await row.getByRole('button', { name: 'Delete' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'yes' }).click();
-	await expect(page.getByTestId(id!)).toHaveCount(0);
+	await expect(page.getByTestId(id)).toHaveCount(0);
 
 	// The panel's own API key cannot be revoked.
 	const own = page.getByRole('row').filter({ hasText: 'used by this panel' });
