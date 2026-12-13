@@ -1,0 +1,14 @@
+.git
+.claude
+bin
+dev/data
+dev/.secrets
+dev/panel-data
+web/node_modules
+web/build
+web/.svelte-kit
+web/test-results
+config.yaml
+PLAN.md
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
