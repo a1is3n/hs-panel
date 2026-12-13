@@ -141,6 +141,7 @@ auth:
 		"filter w/o username":   sprintf(ldap, "ldaps://dc", ", user_filter: '(uid=x)'"),
 		"bad group mode":        sprintf(ldap, "ldaps://dc", ", group_mode: magic"),
 		"inline ldap password":  sprintf(ldap, "ldaps://dc", ", bind_password: x"),
+		"bad debug url":         minimal + "headscale:\n  debug_url: 127.0.0.1:9090\n",
 		"poll too often":        minimal + "events: {poll_interval: 1s}\n",
 		"negative retention":    minimal + "events: {retention: -1h}\n",
 		"missing password file": strings.Replace(sprintf(ldap, "ldaps://dc", ""), "/pw", "/nope", 1),

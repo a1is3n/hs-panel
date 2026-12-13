@@ -100,6 +100,19 @@ const en = {
 	'nodes.tags': 'Tags',
 	'nodes.online': 'online',
 	'nodes.offline': 'offline',
+	'nodes.ping': 'Check now',
+	'nodes.pinging': 'Checking… (up to 30 s)',
+	'nodes.pingHelp':
+		'Asks the device through Headscale to answer. If it answers, it is really connected.',
+	'nodes.pingOK': 'The device answered in {ms} ms: it is connected.',
+	'nodes.pingTimeout':
+		'The device did not answer within 30 seconds: it is most likely not connected. Headscale may still show it as online for a while.',
+	'nodes.pingNotConnected': 'Headscale has no open session for this device.',
+	'error.ping_unavailable': 'Checking is not configured (headscale.debug_url).',
+	'error.ping_busy': 'A check is already running; try again in a moment.',
+	'error.ping_failed': 'Headscale’s debug listener could not be reached.',
+	'error.ping_unrecognised':
+		'Headscale’s answer was not understood (has Headscale been upgraded?).',
 	'nodes.onlineNote':
 		'As reported by Headscale. If the device loses its network abruptly, it can still show as online for about 15–20 minutes.',
 	'nodes.expired': 'expired',
@@ -394,6 +407,18 @@ const tr: Messages = {
 	'nodes.tags': 'Etiketler',
 	'nodes.online': 'çevrimiçi',
 	'nodes.offline': 'çevrimdışı',
+	'nodes.ping': 'Şimdi doğrula',
+	'nodes.pinging': 'Doğrulanıyor… (en fazla 30 sn)',
+	'nodes.pingHelp':
+		'Headscale üzerinden cihazdan yanıt ister. Yanıt gelirse cihaz gerçekten bağlıdır.',
+	'nodes.pingOK': 'Cihaz {ms} ms içinde yanıt verdi: bağlı.',
+	'nodes.pingTimeout':
+		'Cihaz 30 saniyede yanıt vermedi: büyük olasılıkla bağlı değil. Headscale onu bir süre daha çevrimiçi gösterebilir.',
+	'nodes.pingNotConnected': 'Headscale’de bu cihazın açık bir oturumu yok.',
+	'error.ping_unavailable': 'Doğrulama ayarlanmamış (headscale.debug_url).',
+	'error.ping_busy': 'Zaten bir doğrulama sürüyor; birazdan tekrar deneyin.',
+	'error.ping_failed': 'Headscale’in debug adresine ulaşılamadı.',
+	'error.ping_unrecognised': 'Headscale’in yanıtı anlaşılamadı (Headscale güncellendi mi?).',
 	'nodes.onlineNote':
 		'Headscale’in bildirdiği durum. Cihaz ağını aniden kaybederse 15–20 dakika kadar çevrimiçi görünmeye devam edebilir.',
 	'nodes.expired': 'süresi dolmuş',

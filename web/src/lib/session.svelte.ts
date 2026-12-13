@@ -10,6 +10,7 @@ export interface SessionInfo {
 	user: User;
 	csrf_token: string;
 	expires_at: string;
+	features?: { ping: boolean };
 }
 
 /** Current login state, shared by the whole app. */
@@ -24,3 +25,5 @@ export function setSession(info: SessionInfo | null) {
 }
 
 export const isAdmin = () => session.info?.user.role === 'admin';
+/** The panel can ping nodes through Headscale (headscale.debug_url is set). */
+export const canPing = () => session.info?.features?.ping === true;

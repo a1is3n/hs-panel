@@ -15,7 +15,19 @@ services:
       - "127.0.0.1:18080:8080"   # HTTP (tailscale clients, /health, /version)
       - "127.0.0.1:15443:50443"  # gRPC (insecure, localhost only)
       - "127.0.0.1:19090:9090"   # metrics/debug
+      - "127.0.0.1:19091:9091"   # debug via debug-proxy (loopback access)
     networks: [default, clients]
+
+  # Headscale answers its debug pages (e.g. /debug/ping) only to loopback and
+  # Tailscale addresses; a request through the published port arrives from the
+  # Docker gateway and is refused. This forwarder shares Headscale's network
+  # namespace, so its requests come from 127.0.0.1. Dev only.
+  debug-proxy:
+    image: alpine/socat:1.8.0.3
+    container_name: hs-panel-dev-debug-proxy
+    network_mode: service:headscale
+    command: TCP-LISTEN:9091,fork,reuseaddr TCP:127.0.0.1:9090
+    restart: unless-stopped
 
   # Real Tailscale clients for the event/online tests (profile "clients",
   # started by dev/clients.sh). Userspace networking: no TUN device, no

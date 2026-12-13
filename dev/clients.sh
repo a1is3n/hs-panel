@@ -16,11 +16,18 @@ up)
   HS_DEV_CLIENT_KEY=$(hs preauthkeys create --user "$uid" --reusable --expiration 10m)
   export HS_DEV_CLIENT_KEY
   compose up -d client-a client-b >/dev/null
-  for _ in $(seq 60); do
-    n=$(hs nodes list -o json | python3 -c "import sys,json;print(sum(1 for n in json.load(sys.stdin) if n['given_name'] in ('client-a','client-b') and n.get('online')))")
-    [ "$n" = 2 ] && { echo "clients online"; exit 0; }
-    sleep 1
-  done
+  online() {
+    hs nodes list -o json | python3 -c "import sys,json;print(sum(1 for n in json.load(sys.stdin) if n['given_name'] in ('client-a','client-b') and n.get('online')))"
+  }
+  wait_online() {
+    for _ in $(seq "$1"); do [ "$(online)" = 2 ] && return 0; sleep 1; done
+    return 1
+  }
+  wait_online 30 && { echo "clients online"; exit 0; }
+  # After Headscale restarts, a running client may keep retrying with forced
+  # TLS on port 443 (the dev Headscale is plain HTTP); a restart clears it.
+  docker restart hs-panel-dev-client-a hs-panel-dev-client-b >/dev/null
+  wait_online 60 && { echo "clients online (after restart)"; exit 0; }
   echo "clients did not come online" >&2; compose logs --tail 30 client-a client-b >&2; exit 1
   ;;
 down)

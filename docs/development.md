@@ -20,7 +20,8 @@ localhost only:
 |---|---|
 | 127.0.0.1:18080 | HTTP (`/health`, `/version`, tailscale clients) |
 | 127.0.0.1:15443 | gRPC, insecure (localhost only) |
-| 127.0.0.1:19090 | metrics / debug |
+| 127.0.0.1:19090 | metrics / debug (debug pages refuse this route) |
+| 127.0.0.1:19091 | debug pages through `debug-proxy` (Headscale's network namespace, so requests come from loopback) |
 
 `dev/seed.sh` creates users `alice`, `bob`, `carol`, `svc`, five fake nodes
 (registered through `debug create-node` + `auth register`; they never come

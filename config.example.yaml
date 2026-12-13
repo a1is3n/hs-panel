@@ -24,6 +24,11 @@ headscale:
   # Public URL clients log in to (tailscale --login-server). Optional; when
   # set, the panel shows ready-made commands for new pre-auth keys.
   public_url: https://headscale.example.com
+  # Headscale's debug listener (its metrics_listen_addr). Optional; enables a
+  # "check now" ping on the node page (see docs/stuck-online.md). Headscale
+  # serves it only to loopback and Tailscale addresses, and it also exposes
+  # Headscale's configuration and state: never publish it.
+  # debug_url: http://127.0.0.1:9090
   # Headscale's SQLite database. Optional; opened strictly read-only
   # (mode=ro, query_only) for data the gRPC API does not expose.
   # Mount its directory read-only into the container (see docs/architecture.md).

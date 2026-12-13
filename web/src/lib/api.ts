@@ -214,6 +214,7 @@ export const nodes = {
 	get: (id: number) => api<Node>(`/nodes/${id}`),
 	rename: (id: number, name: string) => post<Node>(`/nodes/${id}/rename`, { name }),
 	expire: (id: number) => post<Node>(`/nodes/${id}/expire`),
+	ping: (id: number) => post<PingResult>(`/nodes/${id}/ping`),
 	remove: (id: number) => del(`/nodes/${id}`),
 	setTags: (id: number, tags: string[]) => put<Node>(`/nodes/${id}/tags`, { tags }),
 	setRoutes: (id: number, routes: string[]) => put<Node>(`/nodes/${id}/routes`, { routes }),
@@ -315,3 +316,10 @@ export const listEvents = (q: {
 	p.set('limit', String(q.limit ?? 100));
 	return api<{ events: NodeEvent[] }>('/events?' + p).then((r) => r.events);
 };
+
+// ---- ping ----
+
+export interface PingResult {
+	status: 'ok' | 'timeout' | 'not_connected';
+	latency_ms?: number;
+}

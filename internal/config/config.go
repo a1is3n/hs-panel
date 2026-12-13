@@ -59,6 +59,10 @@ type Headscale struct {
 	// PublicURL is the URL clients use (--login-server). Optional; enables
 	// ready-made client commands when creating pre-auth keys.
 	PublicURL string `yaml:"public_url"`
+	// DebugURL is Headscale's debug listener (metrics_listen_addr), e.g.
+	// http://127.0.0.1:9090. Optional; enables pinging a node from its page.
+	// Headscale answers it only to loopback and Tailscale addresses.
+	DebugURL string `yaml:"debug_url"`
 	// DBPath is Headscale's SQLite database. Optional; it is only ever opened read-only.
 	DBPath string `yaml:"db_path"`
 	// APIKeyFile is a file holding the Headscale API key.
@@ -234,6 +238,7 @@ func load(path string, getenv func(string) string, readFile func(string) ([]byte
 	}
 	c.Headscale.URL = strings.TrimRight(c.Headscale.URL, "/")
 	c.Headscale.PublicURL = strings.TrimRight(c.Headscale.PublicURL, "/")
+	c.Headscale.DebugURL = strings.TrimRight(c.Headscale.DebugURL, "/")
 
 	var err error
 	if c.Headscale.APIKey, err = secret(readFile, env, c.Headscale.APIKeyFile, "API_KEY", "API key"); err != nil {
@@ -301,6 +306,9 @@ func (c *Config) validate() error {
 	if p := c.Headscale.PublicURL; p != "" && !strings.HasPrefix(p, "https://") && !strings.HasPrefix(p, "http://") {
 		add("headscale.public_url must be an http(s) URL")
 	}
+	if d := c.Headscale.DebugURL; d != "" && !strings.HasPrefix(d, "https://") && !strings.HasPrefix(d, "http://") {
+		add("headscale.debug_url must be an http(s) URL")
+	}
 
 	a := c.Auth
 	if len(a.Roles.Admin) == 0 && len(a.Roles.Viewer) == 0 {
@@ -367,7 +375,7 @@ func (c *Config) String() string {
 		}
 		return "***"
 	}
-	return fmt.Sprintf("listen=%s data_dir=%s grpc=%s insecure=%t url=%q db=%q api_key=%s auth=%s ldap_url=%q ldap_bind_password=%s",
+	return fmt.Sprintf("listen=%s data_dir=%s grpc=%s insecure=%t url=%q debug_url=%q db=%q api_key=%s auth=%s ldap_url=%q ldap_bind_password=%s",
 		c.Listen, c.DataDir, c.Headscale.GRPCAddr, c.Headscale.GRPCInsecure, c.Headscale.URL,
-		c.Headscale.DBPath, mask(c.Headscale.APIKey), c.Auth.Provider, c.Auth.LDAP.URL, mask(c.Auth.LDAP.BindPassword))
+		c.Headscale.DebugURL, c.Headscale.DBPath, mask(c.Headscale.APIKey), c.Auth.Provider, c.Auth.LDAP.URL, mask(c.Auth.LDAP.BindPassword))
 }

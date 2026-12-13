@@ -18,6 +18,7 @@ Request bodies are JSON (`Content-Type: application/json`).
 | POST | `/nodes/register` | admin | `{user, auth_id}` | Completes an interactive login; `auth_id` may be the ID, the register URL or the whole CLI command |
 | POST | `/nodes/{id}/rename` | admin | `{name}` | |
 | POST | `/nodes/{id}/expire` | admin | | Logs the node out |
+| POST | `/nodes/{id}/ping` | viewer | | Pings the node through Headscale's debug listener (needs `headscale.debug_url`); `{status: ok\|timeout\|not_connected, latency_ms}`. Takes up to ~30 s; see [stuck-online](stuck-online.md) |
 | PUT | `/nodes/{id}/tags` | admin | `{tags: ["tag:x"]}` | Replaces the tag list |
 | PUT | `/nodes/{id}/routes` | admin | `{routes: ["10.0.0.0/8"]}` | Replaces the approved routes; prefixes are normalised |
 | DELETE | `/nodes/{id}` | admin | | |
