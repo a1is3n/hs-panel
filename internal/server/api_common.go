@@ -62,11 +62,16 @@ func (s *Server) writeHSError(w http.ResponseWriter, op string, err error) {
 
 // decodeJSON reads a small JSON body strictly.
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	return decodeJSONMax(w, r, v, 64<<10)
+}
+
+// decodeJSONMax reads a JSON body of at most max bytes strictly.
+func decodeJSONMax(w http.ResponseWriter, r *http.Request, v any, max int64) bool {
 	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
 		writeError(w, http.StatusUnsupportedMediaType, "json_required")
 		return false
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, max))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request")

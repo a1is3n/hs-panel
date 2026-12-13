@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 
 	v1 "github.com/juanfont/headscale/gen/go/headscale/v1"
@@ -34,6 +35,10 @@ type fakeAPI struct {
 	// error seen right after it.
 	duringExpire func()
 	expireCtxErr error
+	// policy state; policyFile simulates policy.mode: file.
+	policy     string
+	policyAt   *timestamppb.Timestamp
+	policyFile bool
 }
 
 func newFakeAPI() *fakeAPI {
@@ -43,6 +48,8 @@ func newFakeAPI() *fakeAPI {
 	f.nodes[10] = &v1.Node{Id: 10, GivenName: "alice-laptop", User: f.users[1], IpAddresses: []string{"100.64.0.1"},
 		AvailableRoutes: []string{"10.0.0.0/8", "0.0.0.0/0"}, ApprovedRoutes: []string{"10.0.0.0/8"},
 		SubnetRoutes: []string{"10.0.0.0/8"}, Online: true}
+	f.policy = "// seeded\n{\"acls\": []}\n"
+	f.policyAt = timestamppb.Now()
 	f.apiKeys = []*v1.ApiKey{{Id: 1, Prefix: "ownprefix123"}, {Id: 2, Prefix: "otherprefix1"}}
 	return f
 }
@@ -215,6 +222,48 @@ func (f *fakeAPI) AuthRegister(_ context.Context, in *v1.AuthRegisterRequest, _ 
 	f.nextID++
 	n := &v1.Node{Id: f.nextID, GivenName: "new-node", User: f.users[1]}
 	return &v1.AuthRegisterResponse{Node: n}, nil
+}
+
+func (f *fakeAPI) GetPolicy(_ context.Context, _ *v1.GetPolicyRequest, _ ...grpc.CallOption) (*v1.GetPolicyResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.policyFile {
+		return &v1.GetPolicyResponse{Policy: f.policy}, nil
+	}
+	return &v1.GetPolicyResponse{Policy: f.policy, UpdatedAt: f.policyAt}, nil
+}
+
+// fakeInvalid marks a policy text the fake Headscale rejects.
+const fakeInvalid = "INVALID"
+
+func (f *fakeAPI) CheckPolicy(_ context.Context, in *v1.CheckPolicyRequest, _ ...grpc.CallOption) (*v1.CheckPolicyResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.call("CheckPolicy")
+	if strings.Contains(in.GetPolicy(), fakeInvalid) {
+		return nil, status.Error(codes.InvalidArgument, `group "group:nope" is not defined`)
+	}
+	return &v1.CheckPolicyResponse{}, nil
+}
+
+func (f *fakeAPI) SetPolicy(_ context.Context, in *v1.SetPolicyRequest, _ ...grpc.CallOption) (*v1.SetPolicyResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.call("SetPolicy")
+	if f.policyFile {
+		return nil, status.Error(codes.Unknown, "update is disabled for modes other than 'database'")
+	}
+	f.policy = in.GetPolicy()
+	f.policyAt = timestamppb.Now()
+	return &v1.SetPolicyResponse{Policy: f.policy, UpdatedAt: f.policyAt}, nil
+}
+
+// setExternal changes the policy as the Headscale CLI would.
+func (f *fakeAPI) setExternal(p string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.policy = p
+	f.policyAt = timestamppb.Now()
 }
 
 func (f *fakeAPI) called(name string) bool {

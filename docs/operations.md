@@ -30,6 +30,12 @@ Request bodies are JSON (`Content-Type: application/json`).
 | POST | `/preauthkeys` | admin | `{user_id, reusable, ephemeral, expires_in, tags}` | Returns the key **once**, plus client commands when `headscale.public_url` is set |
 | POST | `/preauthkeys/{id}/expire` | admin | | |
 | DELETE | `/preauthkeys/{id}` | admin | | |
+| GET | `/policy` | viewer | | Current policy text, its SHA-256, `updated_at`, `editable` |
+| POST | `/policy/check` | admin | `{policy}` | Headscale's `CheckPolicy` against the current users and nodes |
+| PUT | `/policy` | admin | `{policy, base_sha256, note?}` | Checks, records history, then sets the policy |
+| GET | `/policy/versions` | viewer | | Stored versions, newest first, without text |
+| GET | `/policy/versions/{id}` | viewer | | One version with its text |
+| POST | `/policy/versions/{id}/restore` | admin | `{base_sha256}` | Makes an older version active (checked like a save) |
 | GET | `/apikeys` | admin | | Prefixes only; the panel's own key is marked `current` |
 | POST | `/apikeys/{prefix}/expire` | admin | | Refused for the panel's own key |
 | DELETE | `/apikeys/{prefix}` | admin | | Refused for the panel's own key |
@@ -47,6 +53,9 @@ user or at least one tag.
 | 409 | `already_exists`, `conflict` | From Headscale, with `message` |
 | 409 | `user_has_nodes` | `nodes` holds the count |
 | 409 | `own_api_key` | |
+| 400 | `invalid_policy` | Headscale rejected the policy; `message` holds its reason |
+| 400 | `invalid_policy_text` | Empty, larger than 512 KiB or not UTF-8 |
+| 409 | `policy_changed` | The policy changed since `base_sha256` was read; `current_sha256` is returned |
 | 502 | `headscale_unavailable`, `headscale_auth`, `headscale_error` | Headscale unreachable, rejected the panel's key, or failed |
 
 ## Safeguards
@@ -71,3 +80,26 @@ user or at least one tag.
 Headscale only lists routes a client actually advertises. Administrators can
 also approve a route the client has not advertised yet; it takes effect once
 the client advertises it. Exit nodes appear as `0.0.0.0/0` and `::/0`.
+
+## Access policy
+
+The editor works on the policy text (HuJSON). The structure tab is a
+read-only overview: editing through a form would have to rewrite the text and
+would lose comments and layout, so changes are always made in the text.
+
+A save:
+
+1. compares `base_sha256` with the policy Headscale has now and refuses with
+   `policy_changed` if it differs (someone used the CLI or another
+   administrator saved meanwhile);
+2. asks Headscale to check the new policy (`CheckPolicy`); an invalid policy is
+   never sent to `SetPolicy`;
+3. stores the policy being replaced in the history if the history does not
+   have it yet (source `external`), so changes made outside the panel are not
+   lost;
+4. sets the policy and stores it as a new version with the user and the note.
+
+Saves from one panel are serialised. The audit log records hashes and sizes;
+the policy text itself lives in the history (`panel.db`, table
+`policy_versions`). When Headscale reads the policy from a file
+(`policy.mode: file`), the panel shows it read-only.

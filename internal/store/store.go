@@ -50,6 +50,16 @@ var migrations = []string{
 		ip       TEXT NOT NULL
 	);
 	CREATE INDEX audit_at ON audit_log(at);`,
+	// 2: policy history
+	`CREATE TABLE policy_versions (
+		id      INTEGER PRIMARY KEY AUTOINCREMENT,
+		at      INTEGER NOT NULL,                -- unix milliseconds
+		actor   TEXT NOT NULL,                   -- panel user; empty for changes made outside the panel
+		source  TEXT NOT NULL,                   -- panel, restore, external
+		sha256  TEXT NOT NULL,
+		policy  TEXT NOT NULL,
+		note    TEXT NOT NULL DEFAULT ''
+	);`,
 }
 
 // Open opens (creating if needed) panel.db in dir and applies migrations.

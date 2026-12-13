@@ -5,8 +5,9 @@
 		open = $bindable(false),
 		title,
 		children,
-		footer
-	}: { open?: boolean; title: string; children: Snippet; footer?: Snippet } = $props();
+		footer,
+		wide = false
+	}: { open?: boolean; title: string; children: Snippet; footer?: Snippet; wide?: boolean } = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
 
@@ -21,7 +22,10 @@
 	bind:this={dialog}
 	onclose={() => (open = false)}
 	aria-label={title}
-	class="m-auto w-full max-w-lg rounded-lg border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40"
+	class={[
+		'm-auto w-full rounded-lg border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40',
+		wide ? 'max-w-4xl' : 'max-w-lg'
+	]}
 >
 	{#if open}
 		<div class="p-6">

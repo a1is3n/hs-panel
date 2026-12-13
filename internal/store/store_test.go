@@ -144,3 +144,30 @@ func TestAudit(t *testing.T) {
 		t.Fatalf("filter: %d", len(logins))
 	}
 }
+
+func TestPolicyVersions(t *testing.T) {
+	st, _ := open(t)
+	ctx := context.Background()
+	if h, err := st.LatestPolicyHash(ctx); err != nil || h != "" {
+		t.Fatalf("empty: %q %v", h, err)
+	}
+	id1, _ := st.AddPolicyVersion(ctx, PolicyVersion{Source: PolicySourceExternal, Policy: "{}"})
+	id2, err := st.AddPolicyVersion(ctx, PolicyVersion{Actor: "admin", Source: PolicySourcePanel, Policy: `{"acls":[]}`, Note: "çay"})
+	if err != nil || id2 <= id1 {
+		t.Fatalf("add: %d %v", id2, err)
+	}
+	if h, _ := st.LatestPolicyHash(ctx); h != PolicyHash(`{"acls":[]}`) {
+		t.Fatalf("latest hash: %s", h)
+	}
+	list, _ := st.ListPolicyVersions(ctx, 0)
+	if len(list) != 2 || list[0].ID != id2 || list[0].Policy != "" || list[0].Size != 11 || list[1].Source != PolicySourceExternal {
+		t.Fatalf("list: %+v", list)
+	}
+	v, err := st.GetPolicyVersion(ctx, id2)
+	if err != nil || v.Policy != `{"acls":[]}` || v.Actor != "admin" || v.Note != "çay" {
+		t.Fatalf("get: %+v %v", v, err)
+	}
+	if _, err := st.GetPolicyVersion(ctx, 999); err != ErrNotFound {
+		t.Fatalf("missing: %v", err)
+	}
+}

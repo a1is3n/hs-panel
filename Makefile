@@ -33,7 +33,7 @@ test-go:
 	$(GO) test -race -count=1 ./...
 
 test-web: web-deps
-	cd web && npm run check
+	cd web && npm run check && npm run test:unit
 
 ## test-integration: tests against the dev Headscale (make dev-up dev-seed first)
 test-integration:
