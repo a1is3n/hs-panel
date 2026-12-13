@@ -61,7 +61,7 @@ type locationReport struct {
 	Locations []locationRow `json:"locations"`
 	// Kinds counts nodes per kind (office, branch, vpn, other, outside, unknown).
 	Kinds map[string]locationRow `json:"kinds"`
-	// Unexpected lists online nodes at places marked online_unexpected.
+	// Unexpected lists online, untagged nodes at places marked online_unexpected.
 	Unexpected []NodeView `json:"unexpected"`
 }
 
@@ -104,7 +104,9 @@ func (s *Server) locationReport(w http.ResponseWriter, r *http.Request) {
 		if n.Online {
 			row.Online++
 			k.Online++
-			if place.OnlineUnexpected {
+			// Tagged nodes are infrastructure (routers, servers) that is
+			// meant to stay connected; only user devices are flagged.
+			if place.OnlineUnexpected && len(n.Tags) == 0 {
 				rep.Unexpected = append(rep.Unexpected, n)
 			}
 		}

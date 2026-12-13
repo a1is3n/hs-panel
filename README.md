@@ -73,6 +73,7 @@ hs-panel [-config FILE] serve | health | nodes | auth-check USER | hash-password
 - [Node events and live updates](docs/events.md)
 - [Reports: locations, cleanup, versions](docs/reports.md)
 - [Why a node can look online after it is gone](docs/stuck-online.md)
+- [Deployment](docs/deployment.md)
 - [Development](docs/development.md)
 
 ## License

@@ -34,6 +34,8 @@ func reportHarness(t *testing.T) *harness {
 		12: {Id: 12, GivenName: "old-kiosk", User: u, LastSeen: seen(40 * day)},
 		13: {Id: 13, GivenName: "x-zeynep-lpt", User: u, LastSeen: seen(20 * day)},
 		14: {Id: 14, GivenName: "zeynep-new", User: u, Online: true, LastSeen: seen(0)},
+		// A tagged server in the office is expected to be online.
+		15: {Id: 15, GivenName: "office-router", Tags: []string{"tag:router"}, Online: true, LastSeen: seen(0)},
 	}
 	hn.srv.DB = fakeDB{extras: map[uint64]hsdb.NodeExtra{
 		10: {OS: "windows", ClientVersion: "1.106.5-t1", Endpoints: []string{"10.10.1.5:41641", "198.51.100.20:41641"}},
@@ -41,6 +43,7 @@ func reportHarness(t *testing.T) *harness {
 		12: {OS: "windows", ClientVersion: "1.80.0", Endpoints: []string{"192.168.1.9:41641"}},
 		13: {OS: "windows", ClientVersion: "1.106.5", Hostname: "X-ZEYNEP-LPT"},
 		14: {OS: "windows", ClientVersion: "1.106.5", Endpoints: []string{"10.10.7.7:41641"}},
+		15: {OS: "linux", ClientVersion: "1.106.5", Endpoints: []string{"10.10.0.1:41641"}},
 	}}
 	hn.srv.Locations = []insight.Location{
 		{Name: "HQ", Kind: "office", Prefixes: []netip.Prefix{netip.MustParsePrefix("10.10.0.0/16")}, OnlineUnexpected: true},
@@ -67,7 +70,7 @@ func TestLocationReport(t *testing.T) {
 	if !slices.Equal(names, []string{"HQ/office", "Remote VPN/vpn", "/outside", "/unknown"}) {
 		t.Fatalf("rows: %v", names)
 	}
-	if hq := rep.Locations[0]; hq.Total != 2 || hq.Online != 2 || !hq.OnlineUnexpected {
+	if hq := rep.Locations[0]; hq.Total != 3 || hq.Online != 3 || !hq.OnlineUnexpected {
 		t.Fatalf("HQ: %+v", hq)
 	}
 	if k := rep.Kinds; k["outside"].Total != 1 || k["unknown"].Total != 1 || k["vpn"].Online != 1 {
@@ -181,7 +184,7 @@ func TestVersionReport(t *testing.T) {
 	if rep.Latest != "1.106.5" || rep.Source != "url" || rep.CheckedAt == nil {
 		t.Fatalf("latest: %+v", rep)
 	}
-	if len(rep.Versions) != 3 || rep.Versions[0] != (insight.Count{Key: "1.106.5", Count: 3}) {
+	if len(rep.Versions) != 3 || rep.Versions[0] != (insight.Count{Key: "1.106.5", Count: 4}) {
 		t.Fatalf("versions: %+v", rep.Versions)
 	}
 	if rep.Systems[0] != (insight.Count{Key: "windows", Count: 4}) {
