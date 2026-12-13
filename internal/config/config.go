@@ -1,8 +1,8 @@
 // Package config loads hs-panel settings from a YAML file plus environment
 // overrides.
 //
-// Secrets (the Headscale API key) are read from a file or the environment,
-// never from the YAML file itself, and are masked by String().
+// Secrets (Headscale API key, LDAP bind password) are read from files or the
+// environment, never from the YAML file itself, and are masked by String().
 package config
 
 import (
@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"strings"
 	"time"
@@ -24,8 +25,16 @@ const EnvPrefix = "HS_PANEL_"
 type Config struct {
 	// Listen is the panel's HTTP listen address.
 	Listen string `yaml:"listen"`
+	// DataDir holds the panel's own database (panel.db).
+	DataDir string `yaml:"data_dir"`
+	// TrustedProxies are CIDRs whose X-Forwarded-For header is believed.
+	TrustedProxies []string `yaml:"trusted_proxies"`
 	// Headscale holds how the panel reaches Headscale.
 	Headscale Headscale `yaml:"headscale"`
+	// Auth configures login, sessions and roles.
+	Auth Auth `yaml:"auth"`
+
+	trustedPrefixes []netip.Prefix
 }
 
 // Headscale describes the Headscale instance the panel talks to.
@@ -47,6 +56,86 @@ type Headscale struct {
 	APIKey string `yaml:"-"`
 }
 
+// Auth configures authentication.
+type Auth struct {
+	// Provider selects the identity provider: "ldap" or "local".
+	Provider string `yaml:"provider"`
+	// Roles maps provider groups to panel roles.
+	Roles Roles `yaml:"roles"`
+	// Session controls the login cookie.
+	Session Session `yaml:"session"`
+	// LoginLimit throttles failed logins.
+	LoginLimit LoginLimit `yaml:"login_limit"`
+	// LDAP is used when Provider is "ldap".
+	LDAP LDAP `yaml:"ldap"`
+	// Local is used when Provider is "local".
+	Local Local `yaml:"local"`
+}
+
+// Roles lists, per role, the groups granting it. For LDAP these are group
+// DNs; for local users, plain group names. Admin wins over viewer.
+type Roles struct {
+	Admin  []string `yaml:"admin"`
+	Viewer []string `yaml:"viewer"`
+}
+
+// Session controls session lifetime and the cookie.
+type Session struct {
+	// IdleTimeout ends a session after this long without requests.
+	IdleTimeout Duration `yaml:"idle_timeout"`
+	// MaxLifetime ends a session this long after login regardless of activity.
+	// Role changes in the directory take effect at the next login.
+	MaxLifetime Duration `yaml:"max_lifetime"`
+	// CookieSecure sets the Secure flag. Only disable for plain-HTTP development.
+	CookieSecure bool `yaml:"cookie_secure"`
+	// CookieName is the session cookie's name.
+	CookieName string `yaml:"cookie_name"`
+}
+
+// LoginLimit throttles failed logins per username and per client IP. Keep
+// MaxFailures below the directory's account lockout threshold.
+type LoginLimit struct {
+	MaxFailures int      `yaml:"max_failures"`
+	Window      Duration `yaml:"window"`
+}
+
+// LDAP configures the LDAP identity provider.
+type LDAP struct {
+	// URL is ldaps://host:636 or ldap://host:389 (then StartTLS is required).
+	URL string `yaml:"url"`
+	// StartTLS upgrades an ldap:// connection. Plain-text LDAP is never allowed.
+	StartTLS bool `yaml:"start_tls"`
+	// CAFile is a PEM bundle used to verify the server certificate. Empty
+	// means the system trust store.
+	CAFile string `yaml:"ca_file"`
+	// BindDN is the read-only service account used to look users up.
+	BindDN string `yaml:"bind_dn"`
+	// BindPasswordFile holds the service account's password.
+	BindPasswordFile string `yaml:"bind_password_file"`
+	// BaseDN is where users are searched.
+	BaseDN string `yaml:"base_dn"`
+	// UserFilter finds a user; {username} is replaced with the escaped login name.
+	UserFilter string `yaml:"user_filter"`
+	// GroupMode is "member_of" (direct memberOf values) or "ad_chain"
+	// (Active Directory / Samba nested membership via LDAP_MATCHING_RULE_IN_CHAIN).
+	GroupMode string `yaml:"group_mode"`
+	// DisplayNameAttribute and EmailAttribute are read for display only.
+	DisplayNameAttribute string `yaml:"display_name_attribute"`
+	EmailAttribute       string `yaml:"email_attribute"`
+	// Timeout bounds each LDAP operation.
+	Timeout Duration `yaml:"timeout"`
+
+	// BindPassword is resolved from BindPasswordFile or the environment.
+	BindPassword string `yaml:"-"`
+}
+
+// Local configures the local-users provider.
+type Local struct {
+	// UsersFile is a YAML file of users with bcrypt password hashes
+	// (create hashes with `hs-panel hash-password`).
+	UsersFile string `yaml:"users_file"`
+}
+
 // Duration is a time.Duration that unmarshals from strings like "10s".
 type Duration time.Duration
 
@@ -66,10 +155,28 @@ func (d Duration) Std() time.Duration { return time.Duration(d) }
 // Default returns the built-in defaults.
 func Default() Config {
 	return Config{
-		Listen: "127.0.0.1:8480",
+		Listen:  "127.0.0.1:8480",
+		DataDir: "data",
 		Headscale: Headscale{
 			GRPCAddr: "127.0.0.1:50443",
 			Timeout:  Duration(10 * time.Second),
+		},
+		Auth: Auth{
+			Provider: "ldap",
+			Session: Session{
+				IdleTimeout:  Duration(2 * time.Hour),
+				MaxLifetime:  Duration(12 * time.Hour),
+				CookieSecure: true,
+				CookieName:   "hs_panel_session",
+			},
+			LoginLimit: LoginLimit{MaxFailures: 5, Window: Duration(15 * time.Minute)},
+			LDAP: LDAP{
+				UserFilter:           "(&(objectClass=user)(sAMAccountName={username}))",
+				GroupMode:            "member_of",
+				DisplayNameAttribute: "displayName",
+				EmailAttribute:       "mail",
+				Timeout:              Duration(10 * time.Second),
+			},
 		},
 	}
 }
@@ -98,24 +205,28 @@ func load(path string, getenv func(string) string, readFile func(string) ([]byte
 	if v := env("LISTEN"); v != "" {
 		c.Listen = v
 	}
+	if v := env("DATA_DIR"); v != "" {
+		c.DataDir = v
+	}
 	if v := env("GRPC_ADDR"); v != "" {
 		c.Headscale.GRPCAddr = v
 	}
 	if v := env("API_KEY_FILE"); v != "" {
 		c.Headscale.APIKeyFile = v
 	}
+	if v := env("LDAP_BIND_PASSWORD_FILE"); v != "" {
+		c.Auth.LDAP.BindPasswordFile = v
+	}
 	c.Headscale.URL = strings.TrimRight(c.Headscale.URL, "/")
 
-	switch {
-	case c.Headscale.APIKeyFile != "":
-		b, err := readFile(c.Headscale.APIKeyFile)
-		if err != nil {
-			// Only the path is reported, never content.
-			return nil, fmt.Errorf("read API key file %s: %w", c.Headscale.APIKeyFile, err)
+	var err error
+	if c.Headscale.APIKey, err = secret(readFile, env, c.Headscale.APIKeyFile, "API_KEY", "API key"); err != nil {
+		return nil, err
+	}
+	if c.Auth.Provider == "ldap" {
+		if c.Auth.LDAP.BindPassword, err = secret(readFile, env, c.Auth.LDAP.BindPasswordFile, "LDAP_BIND_PASSWORD", "LDAP bind password"); err != nil {
+			return nil, err
 		}
-		c.Headscale.APIKey = strings.TrimSpace(string(b))
-	default:
-		c.Headscale.APIKey = env("API_KEY")
 	}
 
 	if err := c.validate(); err != nil {
@@ -124,30 +235,114 @@ func load(path string, getenv func(string) string, readFile func(string) ([]byte
 	return &c, nil
 }
 
+// secret reads a value from file if one is configured, otherwise from the
+// environment variable envName. Errors name the file, never the content.
+func secret(readFile func(string) ([]byte, error), env func(string) string, file, envName, what string) (string, error) {
+	if file == "" {
+		return env(envName), nil
+	}
+	b, err := readFile(file)
+	if err != nil {
+		return "", fmt.Errorf("read %s file %s: %w", what, file, err)
+	}
+	return strings.TrimSpace(string(b)), nil
+}
+
 func (c *Config) validate() error {
 	var errs []error
+	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+
 	if c.Listen == "" {
-		errs = append(errs, errors.New("listen is empty"))
+		add("listen is empty")
+	}
+	if c.DataDir == "" {
+		add("data_dir is empty")
+	}
+	c.trustedPrefixes = c.trustedPrefixes[:0]
+	for _, p := range c.TrustedProxies {
+		pfx, err := netip.ParsePrefix(p)
+		if err != nil {
+			add("trusted_proxies: %q is not a CIDR", p)
+			continue
+		}
+		c.trustedPrefixes = append(c.trustedPrefixes, pfx.Masked())
 	}
 	if c.Headscale.GRPCAddr == "" {
-		errs = append(errs, errors.New("headscale.grpc_addr is empty"))
+		add("headscale.grpc_addr is empty")
 	}
 	if c.Headscale.APIKey == "" {
-		errs = append(errs, errors.New("no Headscale API key: set headscale.api_key_file, "+EnvPrefix+"API_KEY_FILE or "+EnvPrefix+"API_KEY"))
+		add("no Headscale API key: set headscale.api_key_file, %sAPI_KEY_FILE or %sAPI_KEY", EnvPrefix, EnvPrefix)
 	}
 	if c.Headscale.Timeout <= 0 {
-		errs = append(errs, errors.New("headscale.timeout must be positive"))
+		add("headscale.timeout must be positive")
+	}
+
+	a := c.Auth
+	if len(a.Roles.Admin) == 0 && len(a.Roles.Viewer) == 0 {
+		add("auth.roles: at least one admin or viewer group is required")
+	}
+	if a.Session.IdleTimeout <= 0 || a.Session.MaxLifetime <= 0 {
+		add("auth.session: idle_timeout and max_lifetime must be positive")
+	}
+	if a.Session.IdleTimeout > a.Session.MaxLifetime {
+		add("auth.session: idle_timeout must not exceed max_lifetime")
+	}
+	if a.Session.CookieName == "" {
+		add("auth.session.cookie_name is empty")
+	}
+	if a.LoginLimit.MaxFailures < 1 || a.LoginLimit.Window <= 0 {
+		add("auth.login_limit: max_failures must be >= 1 and window positive")
+	}
+
+	switch a.Provider {
+	case "ldap":
+		l := a.LDAP
+		switch {
+		case strings.HasPrefix(l.URL, "ldaps://"):
+		case strings.HasPrefix(l.URL, "ldap://"):
+			if !l.StartTLS {
+				add("auth.ldap: ldap:// requires start_tls: true (plain-text LDAP is not allowed)")
+			}
+		default:
+			add("auth.ldap.url must start with ldaps:// or ldap://")
+		}
+		if l.BindDN == "" || l.BaseDN == "" {
+			add("auth.ldap: bind_dn and base_dn are required")
+		}
+		if l.BindPassword == "" {
+			add("auth.ldap: no bind password: set bind_password_file, %sLDAP_BIND_PASSWORD_FILE or %sLDAP_BIND_PASSWORD", EnvPrefix, EnvPrefix)
+		}
+		if !strings.Contains(l.UserFilter, "{username}") {
+			add("auth.ldap.user_filter must contain {username}")
+		}
+		if l.GroupMode != "member_of" && l.GroupMode != "ad_chain" {
+			add("auth.ldap.group_mode must be member_of or ad_chain")
+		}
+		if l.Timeout <= 0 {
+			add("auth.ldap.timeout must be positive")
+		}
+	case "local":
+		if a.Local.UsersFile == "" {
+			add("auth.local.users_file is required")
+		}
+	default:
+		add("auth.provider must be ldap or local, got %q", a.Provider)
 	}
 	return errors.Join(errs...)
 }
 
+// TrustedProxyPrefixes returns the parsed trusted_proxies.
+func (c *Config) TrustedProxyPrefixes() []netip.Prefix { return c.trustedPrefixes }
+
 // String summarises the config with secrets masked; safe to log.
 func (c *Config) String() string {
-	key := "(unset)"
-	if c.Headscale.APIKey != "" {
-		key = "***"
+	mask := func(s string) string {
+		if s == "" {
+			return "(unset)"
+		}
+		return "***"
 	}
-	return fmt.Sprintf("listen=%s grpc=%s insecure=%t url=%q db=%q api_key=%s timeout=%s",
-		c.Listen, c.Headscale.GRPCAddr, c.Headscale.GRPCInsecure, c.Headscale.URL,
-		c.Headscale.DBPath, key, c.Headscale.Timeout.Std())
+	return fmt.Sprintf("listen=%s data_dir=%s grpc=%s insecure=%t url=%q db=%q api_key=%s auth=%s ldap_url=%q ldap_bind_password=%s",
+		c.Listen, c.DataDir, c.Headscale.GRPCAddr, c.Headscale.GRPCInsecure, c.Headscale.URL,
+		c.Headscale.DBPath, mask(c.Headscale.APIKey), c.Auth.Provider, c.Auth.LDAP.URL, mask(c.Auth.LDAP.BindPassword))
 }

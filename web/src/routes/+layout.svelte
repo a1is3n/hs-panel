@@ -1,10 +1,43 @@
 <script lang="ts">
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { i18n, setLocale, t, availableLocales } from '#lib/i18n/index.svelte.ts';
+	import { session, setSession, isAdmin } from '#lib/session.svelte.ts';
+	import { me, logout } from '#lib/api.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	const onLogin = $derived(page.url.pathname === '/login');
+
+	// Probe the session once; send anonymous visitors to the login page.
+	$effect(() => {
+		if (session.checked) return;
+		me()
+			.then(setSession)
+			.catch(() => {
+				setSession(null);
+				if (!onLogin) {
+					goto('/login?next=' + encodeURIComponent(page.url.pathname + page.url.search));
+				}
+			});
+	});
+
+	async function signOut() {
+		try {
+			await logout();
+		} finally {
+			setSession(null);
+			await goto('/login');
+		}
+	}
+
+	const nav = $derived([
+		{ href: '/', label: t('nav.health'), show: true },
+		{ href: '/audit', label: t('nav.audit'), show: isAdmin() }
+	]);
 </script>
 
 <svelte:head>
@@ -13,22 +46,50 @@
 </svelte:head>
 
 <div class="min-h-screen bg-slate-50 text-slate-900">
-	<header class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
+	<header class="flex items-center gap-6 border-b border-slate-200 bg-white px-6 py-3">
 		<span class="font-semibold">{t('app.title')}</span>
-		<label class="flex items-center gap-2 text-sm">
-			<span class="text-slate-500">{t('nav.language')}</span>
-			<select
-				class="rounded border border-slate-300 px-2 py-1"
-				value={i18n.locale}
-				onchange={(e) => setLocale(e.currentTarget.value as (typeof availableLocales)[number])}
-			>
-				{#each availableLocales as l (l)}
-					<option value={l}>{l.toUpperCase()}</option>
+		{#if session.info}
+			<nav class="flex gap-4 text-sm">
+				{#each nav.filter((n) => n.show) as n (n.href)}
+					<a
+						href={n.href}
+						class={[
+							'hover:text-slate-900',
+							page.url.pathname === n.href ? 'font-medium text-slate-900' : 'text-slate-500'
+						]}>{n.label}</a
+					>
 				{/each}
-			</select>
-		</label>
+			</nav>
+		{/if}
+		<div class="ml-auto flex items-center gap-4 text-sm">
+			<label class="flex items-center gap-2">
+				<span class="sr-only">{t('nav.language')}</span>
+				<select
+					class="rounded border border-slate-300 px-2 py-1"
+					value={i18n.locale}
+					onchange={(e) => setLocale(e.currentTarget.value as (typeof availableLocales)[number])}
+				>
+					{#each availableLocales as l (l)}
+						<option value={l}>{l.toUpperCase()}</option>
+					{/each}
+				</select>
+			</label>
+			{#if session.info}
+				<span class="text-slate-600" data-testid="current-user">
+					{session.info.user.display_name}
+					<span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">
+						{t(session.info.user.role === 'admin' ? 'role.admin' : 'role.viewer')}
+					</span>
+				</span>
+				<button class="rounded border border-slate-300 px-3 py-1 hover:bg-slate-100" onclick={signOut}>
+					{t('nav.logout')}
+				</button>
+			{/if}
+		</div>
 	</header>
-	<main class="mx-auto max-w-3xl p-6">
-		{@render children()}
+	<main class="mx-auto max-w-5xl p-6">
+		{#if onLogin || session.info}
+			{@render children()}
+		{/if}
 	</main>
 </div>

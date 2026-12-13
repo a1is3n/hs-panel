@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,14 +14,17 @@ import (
 	"os"
 	"os/signal"
 	"sort"
+	"strings"
 	"syscall"
 	"text/tabwriter"
 	"time"
 
+	"github.com/a1is3n/hs-panel/internal/auth"
 	"github.com/a1is3n/hs-panel/internal/config"
 	"github.com/a1is3n/hs-panel/internal/headscale"
 	"github.com/a1is3n/hs-panel/internal/hsdb"
 	"github.com/a1is3n/hs-panel/internal/server"
+	"github.com/a1is3n/hs-panel/internal/store"
 	"github.com/a1is3n/hs-panel/internal/webui"
 )
 
@@ -30,25 +34,29 @@ var version = "dev"
 const usage = `hs-panel — a lightweight web panel for Headscale
 
 Usage:
-  hs-panel [-config FILE] <command>
+  hs-panel [-config FILE] <command> [args]
 
 Commands:
-  serve     run the web panel
-  health    check Headscale (gRPC, /version, read-only DB)
-  nodes     list nodes (read-only)
-  version   print the hs-panel version
+  serve                 run the web panel
+  health                check Headscale (gRPC, /version, read-only DB)
+  nodes                 list nodes (read-only)
+  auth-check USERNAME   show which panel role a directory user would get
+                        (service account lookup only; no password involved)
+  hash-password         read a password from stdin, print a bcrypt hash for
+                        the local users file
+  version               print the hs-panel version
 
 The config file may also be given as HS_PANEL_CONFIG. See config.example.yaml.
 `
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string, out io.Writer) error {
+func run(args []string, in io.Reader, out io.Writer) error {
 	fl := flag.NewFlagSet("hs-panel", flag.ContinueOnError)
 	fl.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	cfgPath := fl.String("config", os.Getenv(config.EnvPrefix+"CONFIG"), "config file")
@@ -56,11 +64,13 @@ func run(args []string, out io.Writer) error {
 		return err
 	}
 	cmd := fl.Arg(0)
-	if cmd == "version" {
+	switch cmd {
+	case "version":
 		fmt.Fprintln(out, version)
 		return nil
-	}
-	if cmd == "" {
+	case "hash-password":
+		return hashPassword(in, out)
+	case "":
 		fl.Usage()
 		return errors.New("no command given")
 	}
@@ -69,6 +79,13 @@ func run(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if cmd == "auth-check" {
+		return authCheck(ctx, cfg, fl.Arg(1), out)
+	}
+
 	hs, err := headscale.New(headscale.Options{
 		GRPCAddr: cfg.Headscale.GRPCAddr,
 		Insecure: cfg.Headscale.GRPCInsecure,
@@ -80,9 +97,6 @@ func run(args []string, out io.Writer) error {
 		return err
 	}
 	defer hs.Close()
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	switch cmd {
 	case "serve":
@@ -97,6 +111,29 @@ func run(args []string, out io.Writer) error {
 	}
 }
 
+// newProvider builds the configured identity provider.
+func newProvider(cfg *config.Config) (auth.Provider, error) {
+	a := cfg.Auth
+	switch a.Provider {
+	case "ldap":
+		tlsCfg, err := auth.LoadTLSConfig(a.LDAP.CAFile)
+		if err != nil {
+			return nil, err
+		}
+		roles := auth.RoleMap{Admin: a.Roles.Admin, Viewer: a.Roles.Viewer}
+		return auth.NewLDAP(auth.LDAPConfig{
+			URL: a.LDAP.URL, StartTLS: a.LDAP.StartTLS, TLS: tlsCfg,
+			BindDN: a.LDAP.BindDN, BindPassword: a.LDAP.BindPassword, BaseDN: a.LDAP.BaseDN,
+			UserFilter: a.LDAP.UserFilter, GroupMode: a.LDAP.GroupMode,
+			DisplayAttr: a.LDAP.DisplayNameAttribute, EmailAttr: a.LDAP.EmailAttribute,
+			Timeout: a.LDAP.Timeout.Std(),
+		}, roles.Groups())
+	case "local":
+		return auth.LoadLocal(a.Local.UsersFile)
+	}
+	return nil, fmt.Errorf("unknown auth provider %q", a.Provider)
+}
+
 func openDB(ctx context.Context, cfg *config.Config) (*hsdb.DB, error) {
 	if cfg.Headscale.DBPath == "" {
 		return nil, nil
@@ -107,8 +144,34 @@ func openDB(ctx context.Context, cfg *config.Config) (*hsdb.DB, error) {
 func serve(ctx context.Context, cfg *config.Config, hs *headscale.Client) error {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	log.Info("starting hs-panel", "version", version, "config", cfg.String())
+	if !cfg.Auth.Session.CookieSecure {
+		log.Warn("auth.session.cookie_secure is false: only acceptable for local plain-HTTP development")
+	}
 
-	s := &server.Server{Version: version, Headscale: hs, Log: log}
+	provider, err := newProvider(cfg)
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(ctx, cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	a := cfg.Auth
+	s := &server.Server{
+		Version: version, Headscale: hs, Log: log, Store: st,
+		Auth: server.AuthConfig{
+			Provider:     provider,
+			Roles:        auth.RoleMap{Admin: a.Roles.Admin, Viewer: a.Roles.Viewer},
+			Limiter:      auth.NewLimiter(a.LoginLimit.MaxFailures, a.LoginLimit.Window.Std()),
+			IdleTimeout:  a.Session.IdleTimeout.Std(),
+			MaxLifetime:  a.Session.MaxLifetime.Std(),
+			CookieName:   a.Session.CookieName,
+			CookieSecure: a.Session.CookieSecure,
+		},
+		TrustedProxies: cfg.TrustedProxyPrefixes(),
+	}
 	db, err := openDB(ctx, cfg)
 	if err != nil {
 		return err
@@ -123,15 +186,18 @@ func serve(ctx context.Context, cfg *config.Config, hs *headscale.Client) error 
 		log.Warn("web UI not embedded; serving API only")
 	}
 
+	go purgeSessions(ctx, st, a.Session.IdleTimeout.Std(), log)
+
 	srv := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	log.Info("listening", "addr", cfg.Listen)
+	log.Info("listening", "addr", cfg.Listen, "auth", provider.Name())
 
 	select {
 	case err := <-errc:
@@ -141,6 +207,23 @@ func serve(ctx context.Context, cfg *config.Config, hs *headscale.Client) error 
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return srv.Shutdown(sctx)
+	}
+}
+
+func purgeSessions(ctx context.Context, st *store.Store, idle time.Duration, log *slog.Logger) {
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-t.C:
+			if n, err := st.PurgeSessions(ctx, now, idle); err != nil {
+				log.Error("purge sessions", "err", err)
+			} else if n > 0 {
+				log.Info("purged sessions", "count", n)
+			}
+		}
 	}
 }
 
@@ -194,5 +277,50 @@ func nodes(ctx context.Context, hs *headscale.Client, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "%d nodes\n", len(list))
+	return nil
+}
+
+func authCheck(ctx context.Context, cfg *config.Config, username string, out io.Writer) error {
+	if username == "" {
+		return errors.New("usage: hs-panel auth-check USERNAME")
+	}
+	p, err := newProvider(cfg)
+	if err != nil {
+		return err
+	}
+	type lookuper interface {
+		Lookup(ctx context.Context, username string) (*auth.Identity, error)
+	}
+	l, ok := p.(lookuper)
+	if !ok {
+		return fmt.Errorf("auth-check is not supported by the %s provider", p.Name())
+	}
+	id, err := l.Lookup(ctx, username)
+	if errors.Is(err, auth.ErrInvalidCredentials) {
+		return fmt.Errorf("user %q not found (or not unique) under %s", username, cfg.Auth.LDAP.BaseDN)
+	}
+	if err != nil {
+		return err
+	}
+	role := auth.RoleMap{Admin: cfg.Auth.Roles.Admin, Viewer: cfg.Auth.Roles.Viewer}.Resolve(id.Groups)
+	shown := string(role)
+	if role == auth.RoleNone {
+		shown = "none (login would be refused)"
+	}
+	fmt.Fprintf(out, "user:         %s\ndisplay name: %s\nrole groups:  %s\npanel role:   %s\n",
+		id.Username, id.DisplayName, strings.Join(id.Groups, "; "), shown)
+	return nil
+}
+
+func hashPassword(in io.Reader, out io.Writer) error {
+	line, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	h, err := auth.HashPassword(strings.TrimRight(line, "\r\n"))
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(out, h)
 	return nil
 }
