@@ -1,0 +1,16 @@
+# Development-only local users for the dev panel (dev/panel.yaml).
+# Passwords are public on purpose: admin-dev-password, viewer-dev-password,
+# nobody-dev-password. Never use this file outside local development.
+users:
+  - username: dev-admin
+    display_name: Dev Admin
+    password_hash: '$2a$12$1kyBnRBDehWG1YXNKLhaeucBQ/MH48VbegMKvHE5f6yl2z4mUEU2y'
+    groups: [panel-admins]
+  - username: dev-viewer
+    display_name: Dev Viewer
+    password_hash: '$2a$12$w/4etnK14ouUJJgy8zvgBeW3NVT6FTIh3QMpg5r8OklUottAZbxS2'
+    groups: [panel-viewers]
+  - username: dev-nobody
+    display_name: Dev Nobody
+    password_hash: '$2a$12$qZRJxd3WexgzoFv/8ipePeV3CcB4lQz8jrT9u0DQp9RZJpnVdRoyW'
+    groups: [unrelated]

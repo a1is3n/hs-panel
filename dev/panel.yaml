@@ -1,5 +1,6 @@
 # hs-panel config for the local development Headscale (dev/docker-compose.yml).
 listen: 127.0.0.1:8480
+data_dir: dev/panel-data
 headscale:
   grpc_addr: 127.0.0.1:15443
   grpc_insecure: true
@@ -7,3 +8,12 @@ headscale:
   db_path: dev/data/db.sqlite
   api_key_file: dev/.secrets/api_key
   timeout: 5s
+auth:
+  provider: local
+  local:
+    users_file: dev/users.yaml
+  roles:
+    admin: [panel-admins]
+    viewer: [panel-viewers]
+  session:
+    cookie_secure: false   # plain HTTP on localhost only

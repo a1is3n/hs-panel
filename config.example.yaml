@@ -1,8 +1,17 @@
 # hs-panel example configuration. Copy to config.yaml (git-ignored) and adjust.
-# Every value can be left out to use the default shown here.
+# Values left out use the defaults shown here.
 
 # Address the panel listens on. Put it behind a TLS reverse proxy.
 listen: 127.0.0.1:8480
+
+# Directory for the panel's own database (panel.db: sessions, audit log).
+data_dir: /var/lib/hs-panel
+
+# Reverse proxies whose X-Forwarded-For header is trusted for the client IP
+# (used for login throttling and the audit log). Leave empty when the panel
+# is reached directly.
+trusted_proxies: []
+#  - 172.18.0.0/16
 
 headscale:
   # Headscale gRPC endpoint (grpc_listen_addr in Headscale's config).
@@ -14,11 +23,74 @@ headscale:
   url: http://headscale:8080
   # Headscale's SQLite database. Optional; opened strictly read-only
   # (mode=ro, query_only) for data the gRPC API does not expose.
-  # Mount it read-only into the container as well.
+  # Mount its directory read-only into the container (see docs/architecture.md).
   db_path: /var/lib/headscale/db.sqlite
   # File containing a Headscale API key (`headscale apikeys create`).
-  # The key itself is never put in this file. Alternatives:
-  # HS_PANEL_API_KEY_FILE or HS_PANEL_API_KEY environment variables.
+  # Alternatives: HS_PANEL_API_KEY_FILE or HS_PANEL_API_KEY.
   api_key_file: /run/secrets/headscale_api_key
   # Upper bound for a single call to Headscale.
   timeout: 10s
+
+auth:
+  # Identity provider: ldap or local.
+  provider: ldap
+
+  # Groups granting each role. LDAP: full group DNs. local: group names from
+  # the users file. Admin wins over viewer; users in neither cannot log in.
+  roles:
+    admin:
+      - CN=panel-admins,OU=Groups,DC=example,DC=com
+    viewer:
+      - CN=panel-viewers,OU=Groups,DC=example,DC=com
+
+  session:
+    # A session ends after this long without requests...
+    idle_timeout: 2h
+    # ...and at the latest this long after login. Role changes in the
+    # directory take effect at the next login.
+    max_lifetime: 12h
+    # Secure cookies need HTTPS. Only disable for plain-HTTP local development.
+    cookie_secure: true
+    cookie_name: hs_panel_session
+
+  # Failed logins allowed per username and per client IP within the window.
+  # Keep max_failures below the directory's account lockout threshold:
+  # throttled attempts never reach the directory.
+  login_limit:
+    max_failures: 5
+    window: 15m
+
+  ldap:
+    # ldaps://host:636, or ldap://host:389 together with start_tls: true.
+    # Plain-text LDAP is refused. Use the host name the certificate is issued for.
+    url: ldaps://dc1.example.com:636
+    start_tls: false
+    # PEM file with the CA that signed the directory's certificate.
+    # Empty: the system trust store.
+    ca_file: /etc/hs-panel/ldap-ca.pem
+    # Read-only service account used to look users up.
+    bind_dn: CN=svc-hs-panel,CN=Users,DC=example,DC=com
+    # File with the service account password.
+    # Alternatives: HS_PANEL_LDAP_BIND_PASSWORD_FILE or HS_PANEL_LDAP_BIND_PASSWORD.
+    bind_password_file: /run/secrets/ldap_bind_password
+    base_dn: DC=example,DC=com
+    # {username} is replaced with the escaped login name.
+    user_filter: (&(objectClass=user)(sAMAccountName={username}))
+    # member_of: direct memberOf values only (works with most directories).
+    # ad_chain:  nested groups via LDAP_MATCHING_RULE_IN_CHAIN (Active
+    #            Directory and Samba AD).
+    group_mode: member_of
+    display_name_attribute: displayName
+    email_attribute: mail
+    timeout: 10s
+
+  local:
+    # YAML list of users with bcrypt hashes; create a hash with
+    #   echo 'a long password' | hs-panel hash-password
+    # Example entry:
+    #   users:
+    #     - username: admin
+    #       display_name: Break-glass admin
+    #       password_hash: '$2a$12$...'
+    #       groups: [admins]
+    users_file: /etc/hs-panel/users.yaml

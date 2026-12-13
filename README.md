@@ -2,7 +2,7 @@
 
 A lightweight, fast web panel for [Headscale](https://github.com/juanfont/headscale).
 
-> **Status:** early development (stage 0: skeleton). Not ready for production use.
+> **Status:** early development (stage 1: login, roles, audit log). Not ready for production use.
 
 hs-panel is a single Go binary with an embedded SvelteKit UI. It talks to
 Headscale over its gRPC API for everything that changes state, and can
@@ -38,7 +38,8 @@ make dev-up dev-seed                  # throwaway Headscale 0.29.8 on 127.0.0.1
 make test test-integration
 make build
 ./bin/hs-panel -config dev/panel.yaml nodes
-./bin/hs-panel -config dev/panel.yaml serve   # http://127.0.0.1:8480
+./bin/hs-panel -config dev/panel.yaml serve   # http://127.0.0.1:8480, user dev-admin / admin-dev-password
+make test-e2e                         # browser smoke tests
 ```
 
 `make dev-run` runs the panel with `go run`; `cd web && npm run dev` serves the UI
@@ -47,18 +48,20 @@ with hot reload and proxies `/api` to it.
 ## Configuration
 
 See [`config.example.yaml`](config.example.yaml). Environment overrides:
-`HS_PANEL_CONFIG`, `HS_PANEL_LISTEN`, `HS_PANEL_GRPC_ADDR`,
-`HS_PANEL_API_KEY_FILE`, `HS_PANEL_API_KEY`.
+`HS_PANEL_CONFIG`, `HS_PANEL_LISTEN`, `HS_PANEL_DATA_DIR`, `HS_PANEL_GRPC_ADDR`,
+`HS_PANEL_API_KEY_FILE`, `HS_PANEL_API_KEY`, `HS_PANEL_LDAP_BIND_PASSWORD_FILE`,
+`HS_PANEL_LDAP_BIND_PASSWORD`.
 
 ## CLI
 
 ```
-hs-panel [-config FILE] serve | health | nodes | version
+hs-panel [-config FILE] serve | health | nodes | auth-check USER | hash-password | version
 ```
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Authentication and sessions](docs/authentication.md)
 - [Development](docs/development.md)
 
 ## License

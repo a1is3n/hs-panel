@@ -27,7 +27,22 @@ localhost only:
 online), loads `dev/headscale/policy.hujson` and writes an API key to
 `dev/.secrets/api_key` (git-ignored, mode 600).
 
-`make dev-reset` wipes and reseeds. Real clients for online/offline testing
+`make dev-reset` wipes and reseeds.
+
+## Dev panel users
+
+`dev/panel.yaml` uses the `local` provider with `dev/users.yaml`. The
+passwords are public and only for local development:
+
+| User | Password | Role |
+|---|---|---|
+| `dev-admin` | `admin-dev-password` | admin |
+| `dev-viewer` | `viewer-dev-password` | viewer |
+| `dev-nobody` | `nobody-dev-password` | none (login refused) |
+
+To try a real directory, copy `config.example.yaml` to `config.yaml`
+(git-ignored), set `auth.provider: ldap`, and check it with
+`hs-panel -config config.yaml auth-check SOMEUSER` before logging in. Real clients for online/offline testing
 will be added for the event-history stage.
 
 ## Make targets
@@ -36,6 +51,7 @@ will be added for the event-history stage.
 |---|---|
 | `make test` | Go unit tests (race) + `svelte-check` |
 | `make test-integration` | Go tests against the dev Headscale |
+| `make test-e2e` | Playwright smoke tests (Docker image) against the built panel |
 | `make lint` | gofmt, go vet, staticcheck |
 | `make build` | UI + static Go binary in `bin/` |
 | `make secrets-scan` | gitleaks over history and working tree |

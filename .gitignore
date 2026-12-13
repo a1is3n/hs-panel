@@ -1,6 +1,7 @@
 # Secrets and runtime data — never committed
 dev/data/
 dev/.secrets/
+dev/panel-data/
 config.yaml
 !dev/headscale/config.yaml
 *.sqlite
@@ -14,6 +15,8 @@ PLAN.md
 /web/node_modules/
 /web/.svelte-kit/
 /web/build/
+/web/test-results/
+/web/playwright-report/
 /internal/webui/dist/*
 !/internal/webui/dist/.gitkeep
 coverage.out

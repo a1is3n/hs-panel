@@ -23,3 +23,8 @@ export function t(key: MessageKey): string {
 }
 
 export const availableLocales = Object.keys(locales) as Locale[];
+
+/** Translate with {placeholders}. */
+export function tf(key: MessageKey, vars: Record<string, string | number>): string {
+	return t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+}

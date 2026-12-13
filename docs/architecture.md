@@ -4,19 +4,21 @@
 Browser ──HTTPS── reverse proxy ── hs-panel (Go binary + embedded SvelteKit SPA)
                                      ├─ gRPC + API key ─► Headscale  (all writes, lists)
                                      ├─ SQLite, read-only ─► Headscale db.sqlite (optional)
-                                     ├─ own SQLite (panel.db): events, audit log, settings   [planned]
-                                     └─ auth provider: LDAP / local / OIDC                    [planned]
+                                     ├─ own SQLite (panel.db): sessions, audit log (events, policy history planned)
+                                     └─ auth provider: LDAP / local (OIDC planned)
 ```
 
 ## Components
 
 | Package | Role |
 |---|---|
-| `cmd/hs-panel` | CLI entry point: `serve`, `health`, `nodes`, `version` |
+| `cmd/hs-panel` | CLI: `serve`, `health`, `nodes`, `auth-check`, `hash-password`, `version` |
 | `internal/config` | YAML config + environment overrides; secrets from file/env only |
 | `internal/headscale` | gRPC client wrapper (bearer API key), `/version` lookup, health |
 | `internal/hsdb` | Read-only access to Headscale's SQLite (`mode=ro`, `query_only`) |
-| `internal/server` | HTTP router: JSON API under `/api/v1`, SPA fallback, security headers |
+| `internal/auth` | Provider interface, LDAP and local providers, role mapping, login throttling |
+| `internal/store` | The panel's own SQLite (`panel.db`): sessions, audit log; migrations |
+| `internal/server` | HTTP router: JSON API under `/api/v1`, sessions, CSRF, SPA fallback, security headers |
 | `internal/webui` | `embed.FS` with the built UI (`make web` copies `web/build` here) |
 | `web/` | SvelteKit (adapter-static, Svelte 5, Tailwind, TypeScript, i18n) |
 
