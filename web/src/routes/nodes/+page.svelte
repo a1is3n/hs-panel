@@ -6,6 +6,7 @@
 	import { isAdmin } from '#lib/session.svelte.ts';
 	import Badge from '#lib/components/Badge.svelte';
 	import Modal from '#lib/components/Modal.svelte';
+	import PlaceBadge from '#lib/components/PlaceBadge.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import LiveStatus from '#lib/components/LiveStatus.svelte';
 	import { live } from '#lib/live.svelte.ts';
@@ -165,6 +166,7 @@
 						<th class="th">
 							<button onclick={() => sortBy('last_seen')}>{t('nodes.lastSeen')}{arrow('last_seen')}</button>
 						</th>
+						<th class="th">{t('nodes.location')}</th>
 						<th class="th">{t('nodes.os')}</th>
 						<th class="th">{t('nodes.tags')}</th>
 					</tr>
@@ -182,9 +184,12 @@
 								</span>
 							</td>
 							<td class="td whitespace-nowrap">{#if n.online}—{:else}<Time value={n.last_seen} />{/if}</td>
+							<td class="td"><PlaceBadge place={n.location} online={n.online} /></td>
 							<td class="td text-xs text-slate-600">
 								{n.extra?.os ?? ''}
-								{#if n.extra?.client_version}<span class="text-slate-400">· {n.extra.client_version}</span>{/if}
+								{#if n.extra?.client_version}<span class={n.version_status === 'outdated' ? 'text-amber-700' : 'text-slate-400'}
+										>· {n.extra.client_version.split('-')[0]}</span
+									>{/if}
 							</td>
 							<td class="td">
 								<span class="flex flex-wrap gap-1">

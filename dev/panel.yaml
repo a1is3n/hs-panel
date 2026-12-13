@@ -22,3 +22,16 @@ auth:
 
 events:
   poll_interval: 5s
+
+# Fake places for development: the dev clients sit on a Docker network.
+locations:
+  - name: Dev lab
+    kind: office
+    networks: [172.16.0.0/12]
+    online_unexpected: true
+  - name: Dev VPN
+    kind: vpn
+    networks: [10.99.0.0/22]
+
+versions:
+  latest: 1.106.5   # no request to pkgs.tailscale.com from development

@@ -21,7 +21,11 @@ Request bodies are JSON (`Content-Type: application/json`).
 | POST | `/nodes/{id}/ping` | viewer | | Pings the node through Headscale's debug listener (needs `headscale.debug_url`); `{status: ok\|timeout\|not_connected, latency_ms}`. Takes up to ~30 s; see [stuck-online](stuck-online.md) |
 | PUT | `/nodes/{id}/tags` | admin | `{tags: ["tag:x"]}` | Replaces the tag list |
 | PUT | `/nodes/{id}/routes` | admin | `{routes: ["10.0.0.0/8"]}` | Replaces the approved routes; prefixes are normalised |
-| DELETE | `/nodes/{id}` | admin | | |
+| DELETE | `/nodes/{id}` | admin | | Backs up Headscale's database first when the read-only database is configured ([reports](reports.md#deleting)) |
+| POST | `/cleanup/delete` | admin | `{nodes: [{id, name}]}` | Bulk deletion: re-checks each name, backs up, deletes; refused without the read-only database |
+| GET | `/reports/locations` | viewer | | Counts per place and kind, online nodes where they should not be |
+| GET | `/reports/cleanup` | viewer | | Long-offline nodes and duplicate candidates |
+| GET | `/reports/versions` | viewer | | Version and OS distribution, outdated nodes |
 | GET | `/routes` | viewer | | Advertised / approved / serving routes of all nodes |
 | GET | `/users` | viewer | | Includes the node count of each user |
 | POST | `/users` | admin | `{name, display_name?, email?}` | |

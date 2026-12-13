@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	v1 "github.com/juanfont/headscale/gen/go/headscale/v1"
 	"google.golang.org/grpc"
@@ -292,8 +293,11 @@ func (f fakeHS) Health(context.Context) headscale.Health { return f.h }
 func (f fakeHS) API() v1.HeadscaleServiceClient          { return f.api }
 
 type fakeDB struct {
-	n   int
-	err error
+	n      int
+	err    error
+	extras map[uint64]hsdb.NodeExtra // nil: one default entry for node 10
+	// backup is called by Backup; nil returns a fixed name.
+	backup func(dir string) (string, error)
 }
 
 func (f fakeDB) NodeCount(context.Context) (int, error) { return f.n, f.err }
@@ -301,5 +305,15 @@ func (f fakeDB) NodeExtras(context.Context) (map[uint64]hsdb.NodeExtra, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
+	if f.extras != nil {
+		return f.extras, nil
+	}
 	return map[uint64]hsdb.NodeExtra{10: {Hostname: "ALICE-LAPTOP", OS: "windows", ClientVersion: "1.92.3", Endpoints: []string{"192.0.2.7:41641"}}}, nil
+}
+
+func (f fakeDB) Backup(_ context.Context, dir string, _ time.Time) (string, error) {
+	if f.backup != nil {
+		return f.backup(dir)
+	}
+	return dir + "/headscale-test.sqlite", nil
 }

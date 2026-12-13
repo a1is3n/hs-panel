@@ -153,6 +153,8 @@ export interface Node {
 	available_routes: string[];
 	subnet_routes: string[];
 	extra?: NodeExtra;
+	location?: Place;
+	version_status?: 'current' | 'outdated' | 'unknown';
 }
 
 export interface User {
@@ -323,3 +325,87 @@ export interface PingResult {
 	status: 'ok' | 'timeout' | 'not_connected';
 	latency_ms?: number;
 }
+
+// ---- reports ----
+
+export type PlaceKind = 'office' | 'branch' | 'vpn' | 'other' | 'outside' | 'unknown';
+
+export interface Place {
+	name?: string;
+	kind: PlaceKind;
+	online_unexpected?: boolean;
+}
+
+export interface LocationRow {
+	name: string;
+	kind: PlaceKind;
+	online_unexpected: boolean;
+	total: number;
+	online: number;
+}
+
+export interface LocationReport {
+	at: string;
+	configured: boolean;
+	database: boolean;
+	locations: LocationRow[];
+	kinds: Partial<Record<PlaceKind, LocationRow>>;
+	unexpected: Node[];
+}
+
+export interface StaleRow {
+	node: Node;
+	/** -1 for a node never seen. */
+	offline_days: number;
+	remove: boolean;
+}
+
+export interface DuplicateRow {
+	keep: Node;
+	older: Node;
+	match_keep: string;
+	match_older: string;
+	same_user: boolean;
+}
+
+export interface CleanupReport {
+	at: string;
+	warn_days: number;
+	remove_days: number;
+	duplicate_days: number;
+	backups_enabled: boolean;
+	stale: StaleRow[];
+	duplicates: DuplicateRow[];
+}
+
+export interface CleanupResult {
+	backup: string;
+	results: { id: number; name: string; ok: boolean; error?: string }[];
+}
+
+export interface Count {
+	key: string;
+	count: number;
+}
+
+export interface VersionReport {
+	at: string;
+	database: boolean;
+	latest?: string;
+	latest_by_os?: Record<string, string>;
+	source?: 'url' | 'pinned';
+	checked_at?: string;
+	error?: string;
+	versions: Count[];
+	systems: Count[];
+	outdated: { node: Node; latest: string }[];
+}
+
+export const reports = {
+	locations: () => api<LocationReport>('/reports/locations'),
+	cleanup: () => api<CleanupReport>('/reports/cleanup'),
+	versions: () => api<VersionReport>('/reports/versions'),
+	/** Backs up Headscale's database, then deletes the confirmed nodes. */
+	deleteNodes: (nodes: { id: number; name: string }[]) =>
+		post<CleanupResult>('/cleanup/delete', { nodes })
+};

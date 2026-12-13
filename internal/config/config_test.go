@@ -121,6 +121,38 @@ func TestEnvOverrides(t *testing.T) {
 	}
 }
 
+func TestStage5Settings(t *testing.T) {
+	yml := minimal + `
+locations:
+  - name: Office
+    kind: office
+    networks: [10.10.0.0/16, 203.0.113.7/32]
+    online_unexpected: true
+  - {name: VPN, kind: vpn, networks: ["10.9.0.1/23"]}
+cleanup: {offline_warn: 10d, offline_remove: 45d, duplicate_stale: 3d, keep_backups: 5}
+versions: {latest: 1.106.5}
+events: {retention: 30d}
+`
+	c := mustLoad(t, yml, withKey(nil), nil)
+	if len(c.Locations) != 2 || !c.Locations[0].OnlineUnexpected || len(c.Locations[0].Prefixes()) != 2 {
+		t.Fatalf("locations: %+v", c.Locations)
+	}
+	if got := c.Locations[1].Prefixes()[0].String(); got != "10.9.0.0/23" {
+		t.Fatalf("network not masked: %s", got)
+	}
+	cl := c.Cleanup
+	if cl.OfflineWarn.Std() != 240*time.Hour || cl.OfflineRemove.Std() != 45*24*time.Hour || cl.DuplicateStale.Std() != 72*time.Hour || cl.KeepBackups != 5 {
+		t.Fatalf("cleanup: %+v", cl)
+	}
+	if c.Versions.Latest != "1.106.5" || c.Events.Retention.Std() != 30*24*time.Hour {
+		t.Fatalf("versions/retention: %+v %v", c.Versions, c.Events.Retention)
+	}
+	d := mustLoad(t, minimal, withKey(nil), nil)
+	if d.Cleanup.OfflineRemove.Std() != 30*24*time.Hour || d.Versions.LatestURL == "" || len(d.Locations) != 0 {
+		t.Fatalf("defaults: %+v %+v", d.Cleanup, d.Versions)
+	}
+}
+
 func TestRejected(t *testing.T) {
 	ldap := `
 auth:
@@ -141,6 +173,15 @@ auth:
 		"filter w/o username":   sprintf(ldap, "ldaps://dc", ", user_filter: '(uid=x)'"),
 		"bad group mode":        sprintf(ldap, "ldaps://dc", ", group_mode: magic"),
 		"inline ldap password":  sprintf(ldap, "ldaps://dc", ", bind_password: x"),
+		"bad location kind":     minimal + "locations:\n  - {name: A, kind: home, networks: [10.0.0.0/8]}\n",
+		"bad location network":  minimal + "locations:\n  - {name: A, kind: office, networks: [10.0.0.0/33]}\n",
+		"location w/o networks": minimal + "locations:\n  - {name: A, kind: office}\n",
+		"duplicate location":    minimal + "locations:\n  - {name: A, kind: office, networks: [10.0.0.0/8]}\n  - {name: A, kind: vpn, networks: [10.9.0.0/16]}\n",
+		"warn above remove":     minimal + "cleanup: {offline_warn: 40d, offline_remove: 30d}\n",
+		"fractional days":       minimal + "cleanup: {offline_warn: 1.5d}\n",
+		"keep no backups":       minimal + "cleanup: {keep_backups: 0}\n",
+		"plain http latest url": minimal + "versions: {latest_url: 'http://example.com'}\n",
+		"bad pinned version":    minimal + "versions: {latest: v1.2}\n",
 		"bad debug url":         minimal + "headscale:\n  debug_url: 127.0.0.1:9090\n",
 		"poll too often":        minimal + "events: {poll_interval: 1s}\n",
 		"negative retention":    minimal + "events: {retention: -1h}\n",

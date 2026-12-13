@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sort"
 	"strings"
 	"syscall"
@@ -23,9 +24,11 @@ import (
 	"github.com/a1is3n/hs-panel/internal/config"
 	"github.com/a1is3n/hs-panel/internal/headscale"
 	"github.com/a1is3n/hs-panel/internal/hsdb"
+	"github.com/a1is3n/hs-panel/internal/insight"
 	"github.com/a1is3n/hs-panel/internal/poller"
 	"github.com/a1is3n/hs-panel/internal/server"
 	"github.com/a1is3n/hs-panel/internal/store"
+	"github.com/a1is3n/hs-panel/internal/tsversion"
 	"github.com/a1is3n/hs-panel/internal/webui"
 )
 
@@ -194,6 +197,23 @@ func serve(ctx context.Context, cfg *config.Config, hs *headscale.Client) error 
 		defer db.Close()
 		s.DB = db
 	}
+	for _, l := range cfg.Locations {
+		s.Locations = append(s.Locations, insight.Location{Name: l.Name, Kind: l.Kind,
+			Prefixes: l.Prefixes(), OnlineUnexpected: l.OnlineUnexpected})
+	}
+	cl := cfg.Cleanup
+	s.Cleanup = server.CleanupConfig{OfflineWarn: cl.OfflineWarn.Std(), OfflineRemove: cl.OfflineRemove.Std(),
+		DuplicateStale: cl.DuplicateStale.Std(), BackupDir: cl.BackupDir, KeepBackups: cl.KeepBackups}
+	if s.Cleanup.BackupDir == "" {
+		s.Cleanup.BackupDir = filepath.Join(cfg.DataDir, "backups")
+	}
+	if db == nil {
+		log.Warn("no read-only database: nodes are deleted without a backup of Headscale's database")
+	}
+	releases := &tsversion.Checker{URL: cfg.Versions.LatestURL, Pinned: cfg.Versions.Latest, Log: log,
+		HTTP: &http.Client{Timeout: 30 * time.Second}}
+	s.Releases = releases
+	go releases.Run(ctx)
 	if webui.Built() {
 		s.UI = webui.FS()
 	} else {

@@ -44,6 +44,7 @@
 	const nav = $derived([
 		{ href: '/nodes', label: t('nav.nodes'), show: true },
 		{ href: '/events', label: t('nav.events'), show: true },
+		{ href: '/reports/locations', match: '/reports', label: t('nav.reports'), show: true },
 		{ href: '/users', label: t('nav.users'), show: true },
 		{ href: '/routes', label: t('nav.routes'), show: true },
 		{ href: '/keys', label: t('nav.keys'), show: true },
@@ -68,7 +69,7 @@
 						href={n.href}
 						class={[
 							'hover:text-slate-900',
-							(n.href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(n.href))
+							(n.href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(n.match ?? n.href))
 								? 'font-medium text-slate-900'
 								: 'text-slate-500'
 						]}>{n.label}</a
