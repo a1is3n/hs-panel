@@ -36,9 +36,9 @@ test('admin signs in, reads the audit log, switches language, signs out', async 
 	await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
 	await expect(page.getByRole('cell', { name: 'auth.login' }).first()).toBeVisible();
 
-	await page.getByRole('combobox').selectOption('tr');
+	await page.getByLabel('Language').selectOption('tr');
 	await expect(page.getByRole('heading', { name: 'İşlem kaydı' })).toBeVisible();
-	await page.getByRole('combobox').selectOption('en');
+	await page.getByLabel('Dil').selectOption('en');
 
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect(page).toHaveURL(/\/login/);

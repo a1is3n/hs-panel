@@ -5,6 +5,8 @@
 	import { page } from '$app/state';
 	import { i18n, setLocale, t, availableLocales } from '#lib/i18n/index.svelte.ts';
 	import { session, setSession, isAdmin } from '#lib/session.svelte.ts';
+	import { theme, themes, setTheme, watchSystemTheme, type Theme } from '#lib/theme.svelte.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { me, logout } from '#lib/api.ts';
 	import { startLive, stopLive } from '#lib/live.svelte.ts';
 	import type { LayoutProps } from './$types';
@@ -40,6 +42,8 @@
 			await goto('/login');
 		}
 	}
+
+	$effect(() => watchSystemTheme());
 
 	const nav = $derived([
 		{ href: '/nodes', label: t('nav.nodes'), show: true },
@@ -78,6 +82,19 @@
 			</nav>
 		{/if}
 		<div class="ml-auto flex items-center gap-4 text-sm">
+			<label class="flex items-center gap-2">
+				<span class="sr-only">{t('theme.label')}</span>
+				<select
+					class="rounded border border-slate-300 px-2 py-1"
+					value={theme.value}
+					onchange={(e) => setTheme(e.currentTarget.value as Theme)}
+					data-testid="theme"
+				>
+					{#each themes as th (th)}
+						<option value={th}>{t(('theme.' + th) as MessageKey)}</option>
+					{/each}
+				</select>
+			</label>
 			<label class="flex items-center gap-2">
 				<span class="sr-only">{t('nav.language')}</span>
 				<select
