@@ -88,9 +88,20 @@ the client advertises it. Exit nodes appear as `0.0.0.0/0` and `::/0`.
 
 ## Access policy
 
-The editor works on the policy text (HuJSON). The structure tab is a
-read-only overview: editing through a form would have to rewrite the text and
-would lose comments and layout, so changes are always made in the text.
+The policy page has a visual editor and the policy file itself; both edit
+one draft, and nothing reaches Headscale until it is saved.
+
+- **Rules** (access rules, SSH rules, auto approvers) and **groups, tags and
+  hosts** are edited in forms. Renaming a group, tag or host updates every
+  rule that uses it. A visual change rewrites the whole file as JSON, one rule
+  or group per line: comments are dropped (the page says so when the file
+  has any). Sections the forms do not cover (`grants`, `nodeAttrs`, `tests`
+  and unknown keys) are kept as they are.
+- The **policy file** tab edits the HuJSON text directly and keeps comments.
+- The **access test** shows what a node can reach and what can reach it under
+  the draft, computed in the browser from `acls` (not `grants`). Administrators
+  can ask Headscale to confirm the result: the panel appends a `tests` block
+  to the draft and calls `CheckPolicy`; nothing is saved.
 
 A save:
 
