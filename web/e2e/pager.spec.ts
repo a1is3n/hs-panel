@@ -48,3 +48,29 @@ test('long lists are paged and the page size is remembered', async ({ page }) =>
 	await page.getByTestId('pager').getByLabel('Per page').selectOption('0');
 	await expect(rows).toHaveCount(45);
 });
+
+test('nodes can be filtered and searched by location', async ({ page }) => {
+	await page.goto('/login');
+	await page.getByLabel('Username').fill('dev-viewer');
+	await page.getByLabel('Password').fill('viewer-dev-password');
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await page.getByTestId('current-user').waitFor();
+	await page.goto('/nodes');
+
+	const rows = page.locator('tbody tr');
+	await expect(rows.first()).toBeVisible();
+	const all = await rows.count();
+
+	await page.getByTestId('place-filter').selectOption({ label: 'Dev lab (2)' });
+	await expect(rows).toHaveCount(2);
+	await page.getByTestId('place-filter').selectOption('');
+	await expect(rows).toHaveCount(all);
+
+	await page.getByPlaceholder(/Name, user/).fill('dev lab');
+	await expect(rows).toHaveCount(2);
+
+	// Links from the locations report open the filtered list.
+	await page.goto('/nodes?location=Dev%20lab');
+	await expect(rows).toHaveCount(2);
+	await expect(page.getByTestId('place-filter')).toHaveValue('Dev lab');
+});

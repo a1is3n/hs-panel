@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page as appPage } from '$app/state';
 	import { nodes as nodesApi, users as usersApi, type Node, type User } from '#lib/api.ts';
 	import { errorText } from '#lib/errors.ts';
 	import { t, tf } from '#lib/i18n/index.svelte.ts';
 	import { isAdmin } from '#lib/session.svelte.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import Badge from '#lib/components/Badge.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import PlaceBadge from '#lib/components/PlaceBadge.svelte';
@@ -23,10 +25,13 @@
 	let filter = $state<Filter>('all');
 	let sortKey = $state<SortKey>('name');
 	let sortAsc = $state(true);
+	// Location filter: a place label as shown in the Location column; '' = all.
+	// Pre-set by links from the locations report (/nodes?location=…).
+	let place = $state(appPage.url.searchParams.get('location') ?? '');
 	let page = $state(0);
 	// A new search, filter or sort starts at the first page.
 	$effect(() => {
-		void [q, filter, sortKey, sortAsc];
+		void [q, filter, place, sortKey, sortAsc];
 		page = 0;
 	});
 
@@ -56,11 +61,12 @@
 	const shown = $derived.by(() => {
 		const needle = q.trim().toLowerCase();
 		const out = list.filter((n) => {
+			if (place && placeLabel(n) !== place) return false;
 			if (filter === 'online' && !n.online) return false;
 			if (filter === 'offline' && n.online) return false;
 			if (filter === 'expired' && !n.expired) return false;
 			if (!needle) return true;
-			return [n.name, n.user.name, n.extra?.hostname ?? '', n.extra?.os ?? '', ...n.ips, ...n.tags]
+			return [n.name, n.user.name, n.extra?.hostname ?? '', n.extra?.os ?? '', placeLabel(n), ...n.ips, ...n.tags]
 				.join(' ')
 				.toLowerCase()
 				.includes(needle);
@@ -69,6 +75,18 @@
 			sortKey === 'name' ? n.name : sortKey === 'user' ? n.user.name : (n.last_seen ?? '');
 		out.sort((a, b) => key(a).localeCompare(key(b)) * (sortAsc ? 1 : -1));
 		return out;
+	});
+
+	const placeLabel = (n: Node) =>
+		n.location ? n.location.name || t(('kind.' + n.location.kind) as MessageKey) : '';
+	// Places present in the list, most nodes first.
+	const places = $derived.by(() => {
+		const count = new Map<string, number>();
+		for (const n of list) {
+			const l = placeLabel(n);
+			if (l) count.set(l, (count.get(l) ?? 0) + 1);
+		}
+		return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 	});
 
 	function sortBy(k: SortKey) {
@@ -152,6 +170,16 @@
 				>
 			{/each}
 		</div>
+		<label class="flex items-center gap-2 text-sm">
+			<span class="sr-only">{t('nodes.location')}</span>
+			<select class="rounded border border-slate-300 px-2 py-1" bind:value={place} data-testid="place-filter">
+				<option value="">{t('nodes.allPlaces')}</option>
+				{#each places as [label, n] (label)}
+					<option value={label}>{label} ({n})</option>
+				{/each}
+				{#if place && !places.some(([l]) => l === place)}<option value={place}>{place} (0)</option>{/if}
+			</select>
+		</label>
 	</div>
 
 	{#if error}

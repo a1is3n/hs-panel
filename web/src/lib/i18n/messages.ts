@@ -119,7 +119,7 @@ const en = {
 	'nodes.filterOnline': 'Online',
 	'nodes.filterOffline': 'Offline',
 	'nodes.filterExpired': 'Expired',
-	'nodes.searchHint': 'Name, user, IP, tag…',
+	'nodes.searchHint': 'Name, user, IP, location, tag…',
 	'nodes.empty': 'No nodes match.',
 	'nodes.register': 'Register node',
 	'nodes.registerHelp': 'Paste the registration ID or URL a client printed after “tailscale up”.',
@@ -384,7 +384,8 @@ const en = {
 	'pager.all': 'All',
 	'pager.first': 'First page',
 	'pager.prev': 'Previous',
-	'pager.next': 'Next'
+	'pager.next': 'Next',
+	'nodes.allPlaces': 'All locations'
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -508,7 +509,7 @@ const tr: Messages = {
 	'nodes.filterOnline': 'Çevrimiçi',
 	'nodes.filterOffline': 'Çevrimdışı',
 	'nodes.filterExpired': 'Süresi dolmuş',
-	'nodes.searchHint': 'Ad, kullanıcı, IP, etiket…',
+	'nodes.searchHint': 'Ad, kullanıcı, IP, konum, etiket…',
 	'nodes.empty': 'Eşleşen düğüm yok.',
 	'nodes.register': 'Düğüm kaydet',
 	'nodes.registerHelp':
@@ -777,7 +778,8 @@ const tr: Messages = {
 	'pager.all': 'Tümü',
 	'pager.first': 'İlk sayfa',
 	'pager.prev': 'Önceki',
-	'pager.next': 'Sonraki'
+	'pager.next': 'Sonraki',
+	'nodes.allPlaces': 'Tüm konumlar'
 };
 
 export const locales = { en, tr } satisfies Record<string, Messages>;
