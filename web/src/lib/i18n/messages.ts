@@ -377,7 +377,7 @@ const en = {
 		'No backup possible without the read-only database; nothing was deleted.',
 	'error.node_changed': 'A node changed since the list was loaded; reload and check again.',
 	'theme.label': 'Theme',
-	'theme.system': 'System theme',
+	'theme.system': 'System',
 	'theme.light': 'Light',
 	'theme.dark': 'Dark'
 } as const;
@@ -765,7 +765,7 @@ const tr: Messages = {
 	'error.node_changed':
 		'Liste yüklendikten sonra bir düğüm değişti; yenileyip tekrar kontrol edin.',
 	'theme.label': 'Tema',
-	'theme.system': 'Sistem teması',
+	'theme.system': 'Sistem',
 	'theme.light': 'Açık',
 	'theme.dark': 'Koyu'
 };
