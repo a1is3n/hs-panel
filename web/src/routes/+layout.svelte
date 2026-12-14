@@ -64,10 +64,11 @@
 </svelte:head>
 
 <div class="min-h-screen bg-slate-50 text-slate-900">
-	<header class="flex items-center gap-6 border-b border-slate-200 bg-white px-6 py-3">
+	<header class="border-b border-slate-200 bg-white">
+		<div class="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3 whitespace-nowrap">
 		<span class="font-semibold">{t('app.title')}</span>
 		{#if session.info}
-			<nav class="flex gap-4 text-sm">
+			<nav class="flex gap-3.5 text-sm">
 				{#each nav.filter((n) => n.show) as n (n.href)}
 					<a
 						href={n.href}
@@ -81,7 +82,7 @@
 				{/each}
 			</nav>
 		{/if}
-		<div class="ml-auto flex items-center gap-4 text-sm">
+		<div class="ml-auto flex items-center gap-3 text-sm">
 			<label class="flex items-center gap-2">
 				<span class="sr-only">{t('theme.label')}</span>
 				<select
@@ -118,6 +119,7 @@
 					{t('nav.logout')}
 				</button>
 			{/if}
+		</div>
 		</div>
 	</header>
 	<main class="mx-auto max-w-6xl p-6">

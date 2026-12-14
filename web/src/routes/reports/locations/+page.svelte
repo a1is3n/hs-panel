@@ -68,7 +68,9 @@
 					{#each rep.locations as l (l.name + '/' + l.kind)}
 						<tr class="border-b border-slate-100">
 							<td class="py-1.5 pr-4 font-medium">
-								{l.name || kindLabel(l.kind)}
+								<a class="hover:underline" href="/nodes?location={encodeURIComponent(l.name || kindLabel(l.kind))}"
+									>{l.name || kindLabel(l.kind)}</a
+								>
 								{#if l.online_unexpected}<span class="ml-1 text-xs font-normal text-slate-500"
 										>({t('loc.flag')})</span
 									>{/if}

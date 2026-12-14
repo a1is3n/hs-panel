@@ -7,6 +7,8 @@
 	import EventText from '#lib/components/EventText.svelte';
 	import LiveStatus from '#lib/components/LiveStatus.svelte';
 	import Time from '#lib/components/Time.svelte';
+	import Pager from '#lib/components/Pager.svelte';
+	import { pageOf } from '#lib/pager.svelte.ts';
 
 	type Group = 'all' | 'connections' | 'changes';
 	const groups: [Group, MessageKey, string[]][] = [
@@ -18,6 +20,11 @@
 	const pageSize = 100;
 	let group = $state<Group>('all');
 	let q = $state('');
+	let page = $state(0);
+	$effect(() => {
+		void [q, group];
+		page = 0;
+	});
 	let events = $state<NodeEvent[]>([]);
 	let loading = $state(true);
 	let more = $state(false);
@@ -90,7 +97,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each shown as ev (ev.id)}
+					{#each pageOf(shown, page) as ev (ev.id)}
 						<tr class="border-b border-slate-100">
 							<td class="py-1.5 pr-4 whitespace-nowrap tabular-nums text-slate-500"><Time value={ev.at} /></td>
 							<td class="py-1.5 pr-4 font-medium">
@@ -107,11 +114,7 @@
 				</tbody>
 			</table>
 		</div>
-		{#if more}
-			<button class="btn mt-3" disabled={loading} onclick={() => load(events.at(-1)?.id)}
-				>{t('events.more')}</button
-			>
-		{/if}
+		<Pager total={shown.length} bind:page hasMore={more} {loading} onMore={() => load(events.at(-1)?.id)} />
 	{/if}
 	<p class="mt-4 text-xs text-slate-500">{t('events.retentionNote')}</p>
 </section>

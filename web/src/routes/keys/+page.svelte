@@ -12,6 +12,8 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { isAdmin } from '#lib/session.svelte.ts';
 	import Badge from '#lib/components/Badge.svelte';
+	import Pager from '#lib/components/Pager.svelte';
+	import { pageOf } from '#lib/pager.svelte.ts';
 	import CopyButton from '#lib/components/CopyButton.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Time from '#lib/components/Time.svelte';
@@ -115,6 +117,8 @@
 		confirmOpen = true;
 	}
 	const ownKnown = $derived(apis.some((k) => k.current));
+	let keysPage = $state(0);
+	let apisPage = $state(0);
 </script>
 
 {#if error}<p class="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>{/if}
@@ -143,7 +147,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each keys as k (k.id)}
+				{#each pageOf(keys, keysPage) as k (k.id)}
 					<tr class="border-b border-slate-100" data-testid="preauthkey-{k.id}">
 						<td class="td tabular-nums">{k.id}</td>
 						<td class="td">{k.user?.name ?? '—'}</td>
@@ -173,6 +177,7 @@
 				{/each}
 			</tbody>
 		</table>
+		<Pager total={keys.length} bind:page={keysPage} />
 	{/if}
 </section>
 
@@ -191,7 +196,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each apis as k (k.id)}
+				{#each pageOf(apis, apisPage) as k (k.id)}
 					<tr class="border-b border-slate-100">
 						<td class="td font-mono text-xs">
 							{k.prefix}
@@ -218,6 +223,7 @@
 				{/each}
 			</tbody>
 		</table>
+		<Pager total={apis.length} bind:page={apisPage} />
 	</section>
 {/if}
 
