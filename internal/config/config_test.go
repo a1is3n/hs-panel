@@ -201,10 +201,35 @@ func TestLDAPStartTLSAccepted(t *testing.T) {
 	yml := `
 auth:
   provider: ldap
-  roles: {viewer: [x]}
+  roles: {viewer: ["CN=v,DC=example,DC=com"]}
   ldap: {url: "ldap://dc:389", start_tls: true, bind_dn: a, base_dn: b}
 `
 	mustLoad(t, yml, withKey(map[string]string{"HS_PANEL_LDAP_BIND_PASSWORD": "p"}), nil)
+}
+
+func TestLDAPRoleGroupsMustBeFullDNs(t *testing.T) {
+	ok := `
+auth:
+  provider: ldap
+  roles:
+    admin: ["CN=hs-admin,CN=Users,DC=example,DC=com"]
+    viewer:
+      - CN=viewers,OU=Groups,DC=example,DC=com
+  ldap: {url: "ldaps://dc", bind_dn: a, base_dn: b}
+`
+	mustLoad(t, ok, withKey(map[string]string{"HS_PANEL_LDAP_BIND_PASSWORD": "p"}), nil)
+
+	// Unquoted DN in a flow list: YAML splits it at the commas.
+	bad := `
+auth:
+  provider: ldap
+  roles: {admin: [CN=hs-admin,CN=Users,DC=example,DC=com]}
+  ldap: {url: "ldaps://dc", bind_dn: a, base_dn: b}
+`
+	_, err := load("/c.yaml", env(withKey(map[string]string{"HS_PANEL_LDAP_BIND_PASSWORD": "p"})), fakeFS{"/c.yaml": bad}.read)
+	if err == nil || !strings.Contains(err.Error(), "not a full group DN") {
+		t.Fatalf("want DN error, got %v", err)
+	}
 }
 
 func TestMissingAPIKey(t *testing.T) {
@@ -224,7 +249,7 @@ func TestStringMasksSecrets(t *testing.T) {
 	yml := `
 auth:
   provider: ldap
-  roles: {admin: [x]}
+  roles: {admin: ["CN=a,DC=example,DC=com"]}
   ldap: {url: "ldaps://dc", bind_dn: a, base_dn: b}
 `
 	c := mustLoad(t, yml, map[string]string{"HS_PANEL_API_KEY": "very-secret-123", "HS_PANEL_LDAP_BIND_PASSWORD": "ldap-secret-456"}, nil)

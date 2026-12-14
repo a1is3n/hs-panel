@@ -40,6 +40,10 @@ anyone's password.
 | `viewer` | read everything |
 | `admin` | also change things; read the audit log |
 
+For LDAP, role groups are full DNs. In YAML write them as a block list, or
+quote each one inside `[...]`: an unquoted `[CN=a,DC=example,DC=com]` is split
+at the commas. The panel refuses to start with such a configuration.
+
 Users in no configured group cannot log in (`no_role`). The role is fixed at
 login; directory changes apply at the next login (bounded by
 `session.max_lifetime`).
