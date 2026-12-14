@@ -2,23 +2,30 @@
 
 A lightweight, fast web panel for [Headscale](https://github.com/juanfont/headscale).
 
-> **Status:** early development (stage 4: login, roles, audit log; node, user, key and route management; policy editor; node event history with live updates). Not ready for production use.
+> **Status:** in daily use with Headscale 0.29.8. Expect changes until 1.0,
+> and pin the Headscale version you test against.
 
 hs-panel is a single Go binary with an embedded SvelteKit UI. It talks to
 Headscale over its gRPC API for everything that changes state, and can
 optionally read Headscale's SQLite database **strictly read-only** for data the
 API does not expose (endpoints, client versions).
 
-Available: sign-in with roles (viewer/administrator), node, user, pre-auth key,
-API key and route management, an access policy editor (validated by Headscale
-before saving, with diff, history and restore), an audit log of every change,
-a node event history (online/offline, endpoint and client version changes) with
-live updates in the browser, a location view derived from configurable subnet
-maps, a cleanup report for stale and duplicate nodes (deletions are preceded by
-an online backup of Headscale's database), and client version tracking.
+## Features
 
-Authentication is pluggable
-(LDAP first; local users and OIDC later). The UI is translated (English, Turkish).
+- **Sign-in with roles** (viewer, administrator): LDAP / Active Directory or a
+  local users file, with login throttling and an audit log of every change.
+- **Nodes, users, pre-auth keys, API keys and routes**: list, search, filter by
+  location, rename, tag, expire, delete, approve routes, register nodes.
+- **Access policy**: a visual editor for rules, SSH rules, auto approvers,
+  groups, tags and hosts, next to the raw file editor. Every change is checked
+  by Headscale and shown as a diff before saving; versions can be restored.
+  An access test shows what a node can reach and what can reach it.
+- **Node events**: online/offline, endpoint and client version changes, with
+  live updates in the browser.
+- **Reports**: locations derived from configurable subnet maps, stale and
+  duplicate nodes (deletions are preceded by an online backup of Headscale's
+  database), client versions.
+- English and Turkish UI, light and dark theme.
 
 ## Design rules
 
@@ -30,6 +37,13 @@ Authentication is pluggable
   environment variable and masked in all output.
 - **Nothing environment-specific in code.** Domains, subnets, group names and
   branding belong in `config.yaml`.
+
+## Running it
+
+hs-panel runs next to Headscale, in its network namespace, behind a reverse
+proxy that terminates TLS. Build the image (`docker build -t hs-panel .`) and
+follow [Deployment](docs/deployment.md) for the Headscale settings, compose
+service and panel configuration.
 
 ## Compatibility
 
@@ -75,6 +89,10 @@ hs-panel [-config FILE] serve | health | nodes | auth-check USER | hash-password
 - [Why a node can look online after it is gone](docs/stuck-online.md)
 - [Deployment](docs/deployment.md)
 - [Development](docs/development.md)
+
+## Security
+
+Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
