@@ -1,7 +1,16 @@
 <script lang="ts">
-	import { ApiError, policy as policyApi, type Policy, type PolicyVersion } from '#lib/api.ts';
+	import {
+		ApiError,
+		nodes as nodesApi,
+		policy as policyApi,
+		users as usersApi,
+		type Node,
+		type Policy,
+		type PolicyVersion,
+		type User
+	} from '#lib/api.ts';
 	import { errorText } from '#lib/errors.ts';
-	import { parse } from '#lib/hujson.ts';
+	import { clone, readPolicy, writePolicy, type PolicyDoc } from '#lib/policy.ts';
 	import { t, tf } from '#lib/i18n/index.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { isAdmin } from '#lib/session.svelte.ts';
@@ -10,9 +19,15 @@
 	import DiffView from '#lib/components/DiffView.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Time from '#lib/components/Time.svelte';
+	import AccessTest from '#lib/components/policy/AccessTest.svelte';
+	import ApproversSection from '#lib/components/policy/ApproversSection.svelte';
+	import NamedSection from '#lib/components/policy/NamedSection.svelte';
+	import RulesSection from '#lib/components/policy/RulesSection.svelte';
+	import SshSection from '#lib/components/policy/SshSection.svelte';
+	import type { Suggestions } from '#lib/components/policy/types.ts';
 
-	type Tab = 'editor' | 'structure' | 'history';
-	let tab = $state<Tab>('editor');
+	type Tab = 'rules' | 'names' | 'test' | 'editor' | 'history';
+	let tab = $state<Tab>('rules');
 
 	let current = $state<Policy | null>(null); // what Headscale has
 	let text = $state(''); // editor content
@@ -105,40 +120,42 @@
 		} else show(errorText(e));
 	}
 
-	// ---- structure ----
-	const parsed = $derived.by(() => {
-		try {
-			return { ok: true as const, value: parse(text) as Record<string, unknown> };
-		} catch (e) {
-			return { ok: false as const, message: e instanceof Error ? e.message : String(e) };
-		}
+	// ---- visual editor ----
+	// The draft text stays the single source of truth: the visual sections
+	// parse it, change a copy and write the whole policy back.
+	const parsed = $derived(readPolicy(text));
+	const doc = $derived<PolicyDoc>(parsed.ok ? parsed.doc : {});
+	function edit(change: (d: PolicyDoc) => void) {
+		if (!parsed.ok) return;
+		const d = clone(parsed.doc);
+		change(d);
+		text = writePolicy(d);
+		notice = '';
+	}
+
+	let nodeList = $state<Node[]>([]);
+	let userList = $state<User[]>([]);
+	$effect(() => {
+		nodesApi.list().then((n) => (nodeList = n), () => {});
+		usersApi.list().then((u) => (userList = u), () => {});
 	});
-	let filter = $state('');
-	const str = (v: unknown): string =>
-		Array.isArray(v) ? v.map(str).join(', ') : typeof v === 'string' ? v : v == null ? '' : JSON.stringify(v);
-	type Section = { title: MessageKey; cols: MessageKey[]; rows: string[][] };
-	const sections = $derived.by((): Section[] => {
-		if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) return [];
-		const p = parsed.value;
-		const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-		const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
-		const all: Section[] = [
-			{ title: 'policy.groups', cols: ['nodes.name', 'policy.members'], rows: Object.entries(obj(p.groups)).map(([k, v]) => [k, str(v)]) },
-			{ title: 'policy.hosts', cols: ['nodes.name', 'policy.address'], rows: Object.entries(obj(p.hosts)).map(([k, v]) => [k, str(v)]) },
-			{ title: 'policy.tagOwners', cols: ['nodes.tags', 'policy.owners'], rows: Object.entries(obj(p.tagOwners)).map(([k, v]) => [k, str(v)]) },
-			{
-				title: 'policy.acls',
-				cols: ['policy.action', 'policy.source', 'policy.destination', 'policy.protocol'],
-				rows: arr(p.acls).map((r) => [str(r.action), str(r.src), str(r.dst), str(r.proto)])
-			},
-			{
-				title: 'policy.ssh',
-				cols: ['policy.action', 'policy.source', 'policy.destination', 'policy.users'],
-				rows: arr(p.ssh).map((r) => [str(r.action), str(r.src), str(r.dst), str(r.users)])
-			}
-		];
-		const f = filter.trim().toLowerCase();
-		return f ? all.map((s) => ({ ...s, rows: s.rows.filter((r) => r.join(' ').toLowerCase().includes(f)) })) : all;
+	const sug = $derived.by((): Suggestions => {
+		const users = userList.map((u) => `${u.name}@`).sort();
+		const groups = Object.keys(doc.groups ?? {});
+		const declared = Object.keys(doc.tagOwners ?? {});
+		const tagNodes: Record<string, number> = {};
+		for (const n of nodeList) for (const tg of n.tags) tagNodes[tg] = (tagNodes[tg] ?? 0) + 1;
+		const tags = [...new Set([...declared, ...Object.keys(tagNodes)])].sort();
+		const hosts = Object.keys(doc.hosts ?? {});
+		const src = ['*', ...groups, ...tags, ...users, ...hosts, 'autogroup:member', 'autogroup:tagged'];
+		return {
+			src,
+			dst: [...src, 'autogroup:self', 'autogroup:internet'],
+			owners: [...groups, ...declared, ...users],
+			users,
+			tags: Object.keys(tagNodes).filter((tg) => !declared.includes(tg)).sort(),
+			tagNodes
+		};
 	});
 
 	// ---- history ----
@@ -184,8 +201,10 @@
 	}
 
 	const tabs: [Tab, MessageKey][] = [
-		['editor', 'policy.editor'],
-		['structure', 'policy.structure'],
+		['rules', 'pol.tab.rules'],
+		['names', 'pol.tab.names'],
+		['test', 'pol.tab.test'],
+		['editor', 'pol.tab.text'],
 		['history', 'policy.history']
 	];
 	const kb = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`);
@@ -220,53 +239,61 @@
 	{/if}
 	{#if notice}<p class="mb-3 text-sm text-emerald-700" role="status">{notice}</p>{/if}
 
-	{#if current && tab === 'editor'}
+	{#if current && tab !== 'history'}
 		{#if !current.editable}
 			<p class="mb-3 text-sm text-slate-600">{t('policy.readonlyFile')}</p>
 		{:else if !isAdmin()}
 			<p class="mb-3 text-sm text-slate-600">{t('policy.viewerReadonly')}</p>
 		{/if}
-		<CodeEditor bind:value={text} readonly={!canEdit} label={t('policy.text')} />
+		{#if canEdit}
+			<div
+				class={[
+					'sticky top-0 z-10 mb-4 flex flex-wrap items-center gap-2 rounded border px-3 py-2 text-sm',
+					dirty ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'
+				]}
+				data-testid="save-bar"
+			>
+				<span class={dirty ? 'text-amber-900' : 'text-slate-500'}>{dirty ? t('pol.dirty') : t('pol.clean')}</span>
+				<span class="ml-auto flex flex-wrap gap-2">
+					<button class="btn" onclick={check} disabled={busy}>{busy ? t('policy.checking') : t('policy.check')}</button>
+					<button class="btn" onclick={() => (text = current?.policy ?? '')} disabled={!dirty}>{t('policy.discard')}</button>
+					<button class="btn-primary" onclick={review} disabled={busy || !dirty || conflict}>{t('policy.review')}</button>
+				</span>
+			</div>
+		{/if}
 		{#if checkResult && checkFresh}
-			<p class={['mt-3 text-sm whitespace-pre-wrap', checkResult.ok ? 'text-emerald-700' : 'text-red-700']} role="status" data-testid="check-result">
+			<p class={['mb-3 text-sm whitespace-pre-wrap', checkResult.ok ? 'text-emerald-700' : 'text-red-700']} role="status" data-testid="check-result">
 				{checkResult.ok ? t('policy.valid') : `${t('policy.invalid')} ${checkResult.message}`}
 			</p>
 		{/if}
-		{#if canEdit}
-			<div class="mt-3 flex flex-wrap gap-2">
-				<button class="btn" onclick={check} disabled={busy}>{busy ? t('policy.checking') : t('policy.check')}</button>
-				<button class="btn-primary" onclick={review} disabled={busy || !dirty || conflict}>{t('policy.review')}</button>
-				<button class="btn ml-auto" onclick={() => (text = current?.policy ?? '')} disabled={!dirty}>{t('policy.discard')}</button>
-			</div>
+		{#if tab !== 'editor' && !parsed.ok}
+			<p class="mb-3 text-sm text-red-700" role="alert">
+				{tf('pol.parseError', { msg: parsed.message })}
+				<button class="underline" onclick={() => (tab = 'editor')}>{t('pol.tab.text')}</button>
+			</p>
+		{:else if (tab === 'rules' || tab === 'names') && parsed.ok && parsed.hasComments && canEdit}
+			<p class="mb-3 text-sm text-amber-800">{t('pol.commentsNote')}</p>
 		{/if}
 	{/if}
 
-	{#if current && tab === 'structure'}
-		<p class="mb-3 text-sm text-slate-500">{t('policy.structureNote')}</p>
-		{#if !parsed.ok}
-			<p class="text-sm text-red-700" role="alert">{tf('policy.parseError', { msg: parsed.message })}</p>
-		{:else}
-			<input class="input mb-4 max-w-xs" type="search" placeholder={t('policy.filter')} aria-label={t('policy.filter')} bind:value={filter} />
-			{#each sections as sec (sec.title)}
-				<h2 class="mt-4 mb-1 text-sm font-medium">{t(sec.title)} <span class="text-slate-400">({sec.rows.length})</span></h2>
-				{#if sec.rows.length === 0}
-					<p class="text-sm text-slate-400">{t('policy.empty')}</p>
-				{:else}
-					<table class="w-full text-left text-sm">
-						<thead class="border-b border-slate-200 text-slate-500">
-							<tr>{#each sec.cols as c (c)}<th class="th">{t(c)}</th>{/each}</tr>
-						</thead>
-						<tbody>
-							{#each sec.rows as row, i (i)}
-								<tr class="border-b border-slate-100">
-									{#each row as cell, j (j)}<td class={['td', j === 0 ? 'font-mono text-xs' : 'text-xs']}>{cell}</td>{/each}
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				{/if}
-			{/each}
-		{/if}
+	{#if current && parsed.ok && tab === 'rules'}
+		<RulesSection {doc} {canEdit} {edit} {sug} />
+		<SshSection {doc} {canEdit} {edit} {sug} />
+		<ApproversSection {doc} {canEdit} {edit} {sug} />
+	{/if}
+
+	{#if current && parsed.ok && tab === 'names'}
+		<NamedSection kind="groups" {doc} {canEdit} {edit} {sug} />
+		<NamedSection kind="tagOwners" {doc} {canEdit} {edit} {sug} />
+		<NamedSection kind="hosts" {doc} {canEdit} {edit} {sug} />
+	{/if}
+
+	{#if current && parsed.ok && tab === 'test'}
+		<AccessTest {doc} nodes={nodeList} canVerify={isAdmin()} />
+	{/if}
+
+	{#if current && tab === 'editor'}
+		<CodeEditor bind:value={text} readonly={!canEdit} label={t('policy.text')} />
 	{/if}
 
 	{#if current && tab === 'history'}
