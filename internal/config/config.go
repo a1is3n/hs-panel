@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-ldap/ldap/v3"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -445,6 +447,16 @@ func (c *Config) validate() error {
 		}
 		if l.Timeout <= 0 {
 			add("auth.ldap.timeout must be positive")
+		}
+		// LDAP role groups are DNs. A DN written unquoted in a YAML flow list
+		// ([CN=a,DC=b]) is split at its commas into fragments that never
+		// match, so nobody could log in; refuse that with a clear message.
+		for role, groups := range map[string][]string{"admin": a.Roles.Admin, "viewer": a.Roles.Viewer} {
+			for _, g := range groups {
+				if dn, err := ldap.ParseDN(g); err != nil || len(dn.RDNs) < 2 {
+					add("auth.roles.%s: %q is not a full group DN (e.g. CN=group,OU=Groups,DC=example,DC=com); in a YAML [...] list quote each DN, since commas split items", role, g)
+				}
+			}
 		}
 	case "local":
 		if a.Local.UsersFile == "" {
