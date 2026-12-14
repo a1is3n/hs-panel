@@ -3,12 +3,15 @@
 	import { errorText } from '#lib/errors.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
+	import Pager from '#lib/components/Pager.svelte';
+	import { pageOf } from '#lib/pager.svelte.ts';
 
 	let entries = $state<AuditEntry[]>([]);
 	let done = $state(false);
 	let loading = $state(false);
 	let error = $state('');
 	const pageSize = 100;
+	let page = $state(0);
 
 	async function load(more = false) {
 		loading = true;
@@ -82,7 +85,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each entries as e (e.id)}
+					{#each pageOf(entries, page) as e (e.id)}
 						<tr class="border-b border-slate-100">
 							<td class="py-1.5 pr-4 whitespace-nowrap tabular-nums">{fmt.format(new Date(e.at))}</td>
 							<td class="py-1.5 pr-4">{e.actor}</td>
@@ -97,12 +100,6 @@
 				</tbody>
 			</table>
 		</div>
-		{#if !done}
-			<button
-				class="mt-4 rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100"
-				onclick={() => load(true)}
-				disabled={loading}>{t('audit.more')}</button
-			>
-		{/if}
+		<Pager total={entries.length} bind:page hasMore={!done} {loading} onMore={() => load(true)} />
 	{/if}
 </section>

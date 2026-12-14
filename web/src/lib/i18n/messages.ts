@@ -45,7 +45,6 @@ const en = {
 	'audit.result': 'Result',
 	'audit.ip': 'IP',
 	'audit.detail': 'Detail',
-	'audit.more': 'Load more',
 	'audit.empty': 'No entries.',
 	'result.ok': 'ok',
 	'result.denied': 'denied',
@@ -379,7 +378,13 @@ const en = {
 	'theme.label': 'Theme',
 	'theme.system': 'System',
 	'theme.light': 'Light',
-	'theme.dark': 'Dark'
+	'theme.dark': 'Dark',
+	'pager.range': '{from}–{to} of {total}',
+	'pager.perPage': 'Per page',
+	'pager.all': 'All',
+	'pager.first': 'First page',
+	'pager.prev': 'Previous',
+	'pager.next': 'Next'
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -430,7 +435,6 @@ const tr: Messages = {
 	'audit.result': 'Sonuç',
 	'audit.ip': 'IP',
 	'audit.detail': 'Ayrıntı',
-	'audit.more': 'Daha fazla',
 	'audit.empty': 'Kayıt yok.',
 	'result.ok': 'başarılı',
 	'result.denied': 'reddedildi',
@@ -767,7 +771,13 @@ const tr: Messages = {
 	'theme.label': 'Tema',
 	'theme.system': 'Sistem',
 	'theme.light': 'Açık',
-	'theme.dark': 'Koyu'
+	'theme.dark': 'Koyu',
+	'pager.range': '{from}–{to} / {total}',
+	'pager.perPage': 'Sayfa başına',
+	'pager.all': 'Tümü',
+	'pager.first': 'İlk sayfa',
+	'pager.prev': 'Önceki',
+	'pager.next': 'Sonraki'
 };
 
 export const locales = { en, tr } satisfies Record<string, Messages>;

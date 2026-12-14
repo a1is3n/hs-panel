@@ -9,6 +9,8 @@
 	import PlaceBadge from '#lib/components/PlaceBadge.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import LiveStatus from '#lib/components/LiveStatus.svelte';
+	import Pager from '#lib/components/Pager.svelte';
+	import { pageOf } from '#lib/pager.svelte.ts';
 	import { live } from '#lib/live.svelte.ts';
 
 	type Filter = 'all' | 'online' | 'offline' | 'expired';
@@ -21,6 +23,12 @@
 	let filter = $state<Filter>('all');
 	let sortKey = $state<SortKey>('name');
 	let sortAsc = $state(true);
+	let page = $state(0);
+	// A new search, filter or sort starts at the first page.
+	$effect(() => {
+		void [q, filter, sortKey, sortAsc];
+		page = 0;
+	});
 
 	async function load() {
 		loading = true;
@@ -172,7 +180,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each shown as n (n.id)}
+					{#each pageOf(shown, page) as n (n.id)}
 						<tr class="border-b border-slate-100 hover:bg-slate-50">
 							<td class="td font-medium"><a class="hover:underline" href="/nodes/{n.id}">{n.name}</a></td>
 							<td class="td">{n.user.name || '—'}</td>
@@ -201,6 +209,7 @@
 				</tbody>
 			</table>
 		</div>
+		<Pager total={shown.length} bind:page />
 	{/if}
 </section>
 
