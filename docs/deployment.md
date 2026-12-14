@@ -12,6 +12,23 @@ grpc_allow_insecure: true           # plain gRPC, never leaves the namespace
 metrics_listen_addr: 127.0.0.1:9090 # debug listener for "Check now"
 ```
 
+If Headscale terminates TLS itself (`tls_letsencrypt_*` or `tls_cert_path`),
+its gRPC listener speaks TLS too, whatever `grpc_allow_insecure` says: a
+plain-text panel then fails with `error reading server preface: EOF`. Connect
+with TLS and use the certificate's name, resolved to loopback, for example:
+
+```yaml
+# Headscale service in docker-compose.yml
+extra_hosts: ["headscale.example.com:127.0.0.1"]
+# hs-panel config.yaml
+headscale:
+  grpc_addr: headscale.example.com:50443
+  grpc_insecure: false
+```
+
+`/healthz` only says the panel is up; a broken gRPC connection shows on the
+Health page and as `poller: cannot list nodes` warnings in the log.
+
 Create an API key for the panel (`headscale apikeys create --expiration 90d`)
 and store it in a file only the panel can read.
 
