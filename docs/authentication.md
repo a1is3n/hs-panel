@@ -77,8 +77,7 @@ The client IP is the TCP peer, unless the peer is in `trusted_proxies`; then
 
 ## Audit log
 
-Every login (success, failure, refusal, throttling), logout, and — in later
-stages — every write is stored in `panel.db` with time, user, role, action,
+Every login (success, failure, refusal, throttling), logout and write is stored in `panel.db` with time, user, role, action,
 target, result, client IP and a JSON detail. Passwords, tokens and keys are
 never written to the audit log or the server log. Admins can read it in the UI
 (`/audit`) and via `GET /api/v1/audit`.

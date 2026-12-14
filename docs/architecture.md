@@ -4,7 +4,7 @@
 Browser ──HTTPS── reverse proxy ── hs-panel (Go binary + embedded SvelteKit SPA)
                                      ├─ gRPC + API key ─► Headscale  (all writes, lists)
                                      ├─ SQLite, read-only ─► Headscale db.sqlite (optional)
-                                     ├─ own SQLite (panel.db): sessions, audit log (events, policy history planned)
+                                     ├─ own SQLite (panel.db): sessions, audit log, policy history, node events
                                      └─ auth provider: LDAP / local (OIDC planned)
 ```
 
